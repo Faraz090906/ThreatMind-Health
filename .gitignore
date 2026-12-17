@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local ThreatMind SQLite runtime DB
+data/*.db
+data/*.db-journal
+

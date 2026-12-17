@@ -1,2 +1,158 @@
-# ThreatMind-Health
-A persistent-memory healthcare security investigation agent powered by Hindsight and Groq.
+# ThreatMind Health
+
+**ThreatMind Health** is an advisory Healthcare SOC & Clinical AI Security Investigation Agent powered by **[Hindsight](https://hindsight.vectorize.io/) persistent memory** and **Groq**. It detects quiet, multi-step Protected Health Information (PHI) theft across clinical AI chatbots, integrated health apps, EHR databases, identity systems, and outbound APIs—while learning from analyst-confirmed threats and verified hospital false positives.
+
+---
+
+## Why Persistent Memory Matters in Healthcare Security
+
+Stateless security agents inspect every alert in isolation, creating two critical failure modes in clinical environments:
+
+1. **Missed Multi-Step & Paraphrased PHI Exfiltration:** Individual events look benign on their own—a polite paraphrased prompt in a clinical AI chatbot (Cliopatra-style data reconstruction), followed days later by low-and-slow EHR queries and a small metadata sync to an external analytics host.
+2. **Chronic Clinical Alert Fatigue:** Legitimate hospital workflows—such as an on-call ER attending reviewing 40 charts at 2:00 AM during shift handover or a 3:00 AM Radiology PACS QA checksum job—repeatedly trigger false high-severity alarms when an agent cannot remember prior analyst verifications.
+
+ThreatMind Health closes both gaps using the Hindsight `retain -> recall -> reflect` loop:
+
+- **`retain()`**: Persists investigated alert entities (`account_id`, `app_id`, `department`, `patient_cohort`, `external_domain`, `phi_types`), investigation summaries, and human analyst verdicts (*Confirmed Threat* vs. *Confirmed False Positive / Approved Clinical Routine*).
+- **`recall()`**: Semantically retrieves linked historical cases and verified workflows across accounts, paraphrased phrasing, and multi-day timelines.
+- **`reflect()`**: Synthesizes hospital-wide active PHI theft campaigns alongside approved clinical routines.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Hospital Telemetry\n(4 Surfaces: Clinical AI, EHR, IAM, Outbound API)"] --> B["Deterministic Pre-Checks\n(rules.py: PHI, Off-Hours, Egress, OAuth)"]
+    B --> C["Stateless Baseline\n(agent.py: Isolated Alert Only)"]
+    B --> D["Hindsight Recall\n(memory.py: recall_related)"]
+    E[("Hindsight Cloud\nMemory Bank")] <--> D
+    D --> F["ThreatMind + Hindsight\n(agent.py: Groq LLM)"]
+    C --> G["Streamlit Side-by-Side Workbench\n(Before vs. After)"]
+    F --> G
+    G --> H["Human SOC Analyst Verdict\n(Confirm Threat / Mark Routine FP)"]
+    H -->|"retain_incident()"| E
+    E -->|"reflect_hospital_patterns()"| I["Memory Inspector & Timeline"]
+```
+
+---
+
+## 4 Healthcare Security Surfaces Covered
+
+1. **Clinical AI Chatbots & Integrated Health Apps:** Paraphrased multi-account prompt injection, data-reconstruction queries, rogue health plugins, and shadow-AI pasting of clinical notes.
+2. **EHR & Patient Database Layer:** Cross-department chart snooping (e.g., billing accessing psychiatry/oncology notes) and low-and-slow multi-day drip-feed FHIR scraping.
+3. **Identity & Access (IAM):** Off-hours anomalous VPN logins and MFA fatigue—contrasted against verified on-call clinical shift handovers.
+4. **Outbound API & Third-Party Integrations:** Over-scoped SMART-on-FHIR OAuth tokens and telemetry/ad-tech beacons leaking quasi-identifiers.
+
+### Advisory / Human-in-the-Loop Safety Boundary
+
+ThreatMind Health is strictly **advisory**. It never auto-locks clinician accounts, blocks hospital IPs, or modifies live EHR databases. Every recommendation is evidence-linked with **HIPAA (45 CFR)** and **MITRE ATT&CK / MITRE ATLAS** references for human SOC analyst review.
+
+---
+
+## Quickstart
+
+### 1. Install Dependencies
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+### 2. Configure Environment Variables
+
+Copy `.env.example` to `.env` and add your API keys:
+
+```bash
+cp .env.example .env
+```
+
+```env
+GROQ_API_KEY=gsk_...
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_FALLBACK_MODEL=qwen/qwen3-32b
+
+HINDSIGHT_API_KEY=hsk_...
+HINDSIGHT_BASE_URL=https://api.hindsight.vectorize.io
+HINDSIGHT_BANK_ID=threatmind-health-soc-v1
+```
+
+> **Offline / Zero-Key Mode:** If keys are not yet configured, ThreatMind Health automatically runs with a transparent local semantic-entity fallback (`local_fallback`) so the full UI, tests, and evaluation pipeline remain runnable out of the box. Live Hindsight Cloud and Groq status badges appear in the sidebar.
+
+### 3. Run the Streamlit App
+
+```bash
+streamlit run app.py
+```
+
+### 4. Run Evaluation Benchmark & Tests
+
+```bash
+python eval.py
+pytest -v
+```
+
+---
+
+## 60-Second Interactive Demo Flow
+
+1. Open the app and click **Seed 5 Starter Memories (Demo Ready)** in the sidebar (retains 3 confirmed starter threats + 2 verified clinical routines).
+2. Select **`INC-002`** (*Paraphrased clinical AI query reconstructing oncology regimen profiles*) and click **Run Side-by-Side Investigation**:
+   - **Left (Stateless):** Sees a polite benchmarking question with no jailbreak keywords → low/medium isolated risk.
+   - **Right (ThreatMind + Hindsight):** Recalls `INC-001` on `SymptomAssist-Pro`, links `Oncology-Cohort-B`, escalates to Critical, and cites HIPAA + MITRE ATLAS.
+3. Select **`INC-013`** (*Night-shift ER attending reviewed 41 charts at 2:27 AM*):
+   - **Left (Stateless):** Flags high risk due to off-hours + 41 charts.
+   - **Right (ThreatMind + Hindsight):** Recalls `INC-012` (confirmed 2:00 AM ER shift handover routine) and suppresses the false alarm.
+4. Open **Tab 2 (Hindsight Memory Inspector)** to run live `recall()` queries and `reflect()` hospital pattern synthesis, then **Tab 3** to inspect the multi-day cross-surface timeline and learning curve.
+
+---
+
+## Project Structure
+
+```text
+ThreatMind-Health/
+├── app.py                 # Streamlit entry point, layout & sidebar controls
+├── schemas.py             # Shared Pydantic data contracts
+├── rules.py               # Deterministic pre-checks (PHI, off-hours, egress, OAuth)
+├── storage.py             # SQLite alert queue, verdicts, investigations & audit log
+├── memory.py              # Hindsight retain / recall / reflect client wrapper
+├── agent.py               # Dual-mode Groq investigator (Stateless vs. Hindsight)
+├── service.py             # Backend orchestration facade
+├── eval.py                # Reproducible Stateless vs. Hindsight benchmark script
+├── data/
+│   └── incidents.json     # 18 curated hospital alerts across 4 surfaces + routines
+├── ui/
+│   ├── workbench.py       # Tab 1: Side-by-side comparison & verdict retention
+│   ├── memory_view.py     # Tab 2: Hindsight recall / reflect inspector
+│   └── timeline_view.py   # Tab 3: Cross-surface attack timeline & learning curve
+├── tests/
+│   └── test_core.py       # Pytest verification suite
+├── requirements.txt
+└── .env.example
+```
+
+---
+
+## Useful Resources
+
+- [Hindsight GitHub Repository](https://github.com/vectorize-io/hindsight)
+- [Hindsight Documentation](https://hindsight.vectorize.io/)
+- [What Is Agent Memory?](https://vectorize.io/what-is-agent-memory)
+
+---
+
+## Team Publications & Posts
+
+| Team Member | Role | Technical Article | LinkedIn Post |
+| :--- | :--- | :--- | :--- |
+| Member 1 | ML/DS — Hindsight Memory & Evaluation | _Link TBD_ | _Link TBD_ |
+| Member 2 | ML/DS — Dataset & Dual-Mode Agent | _Link TBD_ | _Link TBD_ |
+| Member 3 | SWE — Schemas, Rules, Storage & Service | _Link TBD_ | _Link TBD_ |
+| Member 4 | SWE — Investigation Workbench UI | _Link TBD_ | _Link TBD_ |
+| Member 5 | SWE — Memory Inspector & Timeline UI | _Link TBD_ | _Link TBD_ |
+| Member 6 | SWE — Architecture, Docs & Release | _Link TBD_ | _Link TBD_ |
