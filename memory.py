@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
-from schemas import Alert, AnalystVerdict, InvestigationMode, InvestigationReport, RecalledMemory, VerdictType
+from backend.schemas import Alert, AnalystVerdict, InvestigationMode, InvestigationReport, RecalledMemory, VerdictType
 
 try:
     from hindsight_client import Hindsight  # type: ignore

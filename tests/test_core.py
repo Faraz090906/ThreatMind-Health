@@ -1,7 +1,7 @@
 """Shared contract integration checks using synthetic data and local memory."""
 from service import ThreatMindService
-from schemas import InvestigationMode, VerdictType
-from rules import run_deterministic_checks
+from backend.schemas import InvestigationMode, VerdictType
+from backend.rules import run_deterministic_checks
 
 
 def test_alerts_and_rules(tmp_path):

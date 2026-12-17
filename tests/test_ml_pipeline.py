@@ -20,9 +20,9 @@ from agent import (
 from chatbot_proxy import ThreatMindChatbotWrapper, detect_prompt_phi_types
 from eval import run_benchmark
 from memory import ThreatMindMemory
-from rules import run_deterministic_checks
-from schemas import Alert, AnalystVerdict, Surface, VerdictType
-from storage import Storage
+from backend.rules import run_deterministic_checks
+from backend.schemas import Alert, AnalystVerdict, Surface, VerdictType
+from backend.storage import Storage
 
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -1,7 +1,7 @@
 """Investigation workbench for the shared schema."""
 import streamlit as st
-from schemas import InvestigationMode, Surface, VerdictType
-from rules import run_deterministic_checks
+from backend.schemas import InvestigationMode, Surface, VerdictType
+from backend.rules import run_deterministic_checks
 
 
 def render_workbench(service):

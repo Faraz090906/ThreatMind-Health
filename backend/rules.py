@@ -1,6 +1,6 @@
 """Deterministic checks on observable alert evidence."""
 from datetime import timedelta
-from schemas import Alert, RuleFlags
+from backend.schemas import Alert, RuleFlags
 
 APPROVED_DOMAINS = {"ehr.hospital.internal", "pacs.hospital.internal", "sso.hospital.internal", "fhir.hospital.internal"}
 

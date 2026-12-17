@@ -24,8 +24,8 @@ from typing import Any, Dict, List, Set, Tuple
 
 from agent import UNSAFE_AUTO_ACTION_PATTERN, ThreatMindAgent, compare_investigations
 from memory import ThreatMindMemory
-from rules import run_deterministic_checks
-from schemas import (
+from backend.rules import run_deterministic_checks
+from backend.schemas import (
     Alert,
     AnalystVerdict,
     EvalMetrics,
@@ -36,7 +36,7 @@ from schemas import (
     Surface,
     VerdictType,
 )
-from storage import Storage
+from backend.storage import Storage
 
 ROOT = Path(__file__).resolve().parent
 

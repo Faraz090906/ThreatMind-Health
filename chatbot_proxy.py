@@ -30,15 +30,15 @@ from typing import Any, Callable, Dict, List, Optional
 
 from agent import ThreatMindAgent, compare_investigations
 from memory import ThreatMindMemory
-from rules import run_deterministic_checks
-from schemas import (
+from backend.rules import run_deterministic_checks
+from backend.schemas import (
     Alert,
     AnalystVerdict,
     Surface,
     VerdictType,
     utc_now,
 )
-from storage import Storage
+from backend.storage import Storage
 
 try:
     from groq import Groq  # type: ignore

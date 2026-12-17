@@ -23,7 +23,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from schemas import (
+from backend.schemas import (
     Alert,
     AlertStatus,
     AnalystVerdict,
