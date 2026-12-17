@@ -11,7 +11,10 @@ this service never auto-resolves, suppresses, or enforces actions on alerts.
 
 from __future__ import annotations
 
+import json
+import logging
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -32,8 +35,14 @@ from schemas import (
     RuleFlags,
     Surface,
     VerdictType,
+    utc_now,
 )
 from storage import DEFAULT_DB_PATH, Storage
+
+logger = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+DEFAULT_INCIDENTS_PATH = PROJECT_ROOT / "data" / "incidents.json"
 
 
 # ─────────────────────────────────────────────────────────────
@@ -163,6 +172,7 @@ class ThreatMindService:
         hindsight_base_url: Optional[str] = None,
         hindsight_bank_id: Optional[str] = None,
     ) -> None:
+        self._startup_warnings: List[str] = []
         self.storage = storage or Storage(db_path=db_path)
         self.agent = agent or ThreatMindAgent(
             api_key=groq_api_key,
@@ -175,6 +185,117 @@ class ThreatMindService:
             base_url=hindsight_base_url,
             bank_id=hindsight_bank_id,
         )
+
+        # Auto-load demo alerts from data/incidents.json into a fresh SQLite database.
+        # Skip auto-loading when a caller explicitly injects an in-memory Storage instance
+        # (e.g., isolated unit tests that assert exact alert counts).
+        injected_in_memory = (
+            storage is not None and str(getattr(storage, "db_path", "")) == ":memory:"
+        )
+        if not injected_in_memory:
+            self._ensure_demo_alerts_loaded()
+
+    def _record_startup_warning(self, message: str) -> None:
+        logger.warning(message)
+        self._startup_warnings.append(message)
+
+    def _ensure_demo_alerts_loaded(self, json_path: Optional[str | Path] = None) -> int:
+        """Load demo alerts from data/incidents.json into SQLite if no alerts exist yet."""
+        try:
+            existing_count = int(self.storage.get_counts().get("alerts", 0))
+        except (sqlite3.Error, OSError) as exc:
+            self._record_startup_warning(
+                f"Could not check existing alert count in SQLite before loading demo alerts: {exc}"
+            )
+            return 0
+
+        if existing_count > 0:
+            return 0
+
+        target_path = Path(json_path) if json_path is not None else DEFAULT_INCIDENTS_PATH
+        if not target_path.exists() or not target_path.is_file():
+            self._record_startup_warning(
+                f"Demo alerts file not found at '{target_path}'; starting with an empty alert queue."
+            )
+            return 0
+
+        try:
+            raw_text = target_path.read_text(encoding="utf-8")
+            raw_payload = json.loads(raw_text)
+        except OSError as exc:
+            self._record_startup_warning(
+                f"Could not read demo alerts file '{target_path}': {exc}"
+            )
+            return 0
+        except json.JSONDecodeError as exc:
+            self._record_startup_warning(
+                f"Malformed JSON in demo alerts file '{target_path}': {exc}"
+            )
+            return 0
+
+        raw_items: Optional[List[Any]] = None
+        if isinstance(raw_payload, list):
+            raw_items = raw_payload
+        elif isinstance(raw_payload, dict):
+            for key in ("alerts", "incidents"):
+                candidate = raw_payload.get(key)
+                if isinstance(candidate, list):
+                    raw_items = candidate
+                    break
+
+        if raw_items is None:
+            self._record_startup_warning(
+                f"Unexpected JSON structure in '{target_path}': expected a list of alert objects "
+                "or an object containing an 'alerts'/'incidents' list."
+            )
+            return 0
+
+        alerts: List[Alert] = []
+        seen_ids: set[str] = set()
+        invalid_count = 0
+        first_error = ""
+
+        for idx, item in enumerate(raw_items):
+            if not isinstance(item, dict):
+                invalid_count += 1
+                if not first_error:
+                    first_error = f"entry {idx} is {type(item).__name__}, expected object"
+                continue
+            try:
+                parsed = Alert.model_validate(item)
+            except ValidationError as exc:
+                invalid_count += 1
+                if not first_error:
+                    first_error = f"entry {idx}: {exc.errors()[0].get('msg', str(exc))}"
+                continue
+            if parsed.alert_id in seen_ids:
+                continue
+            seen_ids.add(parsed.alert_id)
+            alerts.append(parsed)
+
+        if invalid_count > 0:
+            self._record_startup_warning(
+                f"Skipped {invalid_count} malformed alert record(s) while loading '{target_path}' "
+                f"({first_error})."
+            )
+
+        if not alerts:
+            if not raw_items:
+                self._record_startup_warning(
+                    f"Demo alerts file '{target_path}' contained no alert records."
+                )
+            return 0
+
+        try:
+            saved_count = self.storage.save_alerts(alerts)
+            self.storage.set_demo_state("seeded_at", utc_now().isoformat())
+            self.storage.set_demo_state("seed_source", str(target_path))
+            return saved_count
+        except (sqlite3.Error, OSError) as exc:
+            self._record_startup_warning(
+                f"Failed to persist demo alerts from '{target_path}' into SQLite: {exc}"
+            )
+            return 0
 
     def close(self) -> None:
         """Close underlying memory and storage resources cleanly, reporting any cleanup errors."""
@@ -1108,6 +1229,338 @@ class ThreatMindService:
             "warnings": warnings,
         }
 
+    def system_status(self) -> Dict[str, Any]:
+        """Return JSON-serializable availability and status for SQLite, Groq agent, and Hindsight memory.
+
+        Never makes external API calls and never exposes API keys or secrets.
+        """
+        storage_available = False
+        storage_counts: Dict[str, int] = {
+            "alerts": 0,
+            "pending": 0,
+            "investigated": 0,
+            "resolved": 0,
+            "reports": 0,
+            "verdicts": 0,
+        }
+        storage_error = ""
+        try:
+            storage_counts = self.storage.get_counts()
+            storage_available = True
+        except Exception as exc:
+            storage_error = f"{type(exc).__name__}: {exc}"
+
+        try:
+            agent_status = self.get_agent_status()
+            agent_available = True
+        except Exception as exc:
+            agent_available = False
+            agent_status = {
+                "configured": False,
+                "mode": "unavailable",
+                "model": getattr(self.agent, "model", None),
+                "fallback_model": getattr(self.agent, "fallback_model", None),
+                "last_provider": "error",
+                "last_error": f"{type(exc).__name__}: {exc}",
+                "advisory_only": True,
+            }
+
+        try:
+            memory_summary = self.memory.status_summary()
+            memory_available = memory_summary.get("backend") != "unavailable"
+        except Exception as exc:
+            memory_available = False
+            memory_summary = {
+                "backend": "unavailable",
+                "live_hindsight": False,
+                "cloud_configured": False,
+                "bank_configured": False,
+                "bank_id": getattr(self.memory, "bank_id", None),
+                "retained_count": 0,
+                "last_error": f"{type(exc).__name__}: {exc}",
+            }
+
+        groq_configured = bool(agent_status.get("configured", False))
+        overall_status = (
+            "ok"
+            if storage_available and agent_available and memory_available
+            else "degraded"
+            if storage_available or agent_available or memory_available
+            else "error"
+        )
+
+        return {
+            "status": overall_status,
+            "advisory_only": True,
+            "storage": {
+                "available": storage_available,
+                "backend": "sqlite",
+                "db_path": str(getattr(self.storage, "db_path", "")),
+                "counts": storage_counts,
+                "error": storage_error,
+            },
+            "agent": {
+                "available": agent_available,
+                "provider": "groq" if groq_configured else "local_rule_baseline",
+                "configured": groq_configured,
+                "mode": agent_status.get("mode", "local_rule_baseline"),
+                "model": agent_status.get("model"),
+                "fallback_model": agent_status.get("fallback_model"),
+                "last_provider": agent_status.get("last_provider"),
+                "last_error": agent_status.get("last_error", ""),
+            },
+            "memory": {
+                "available": memory_available,
+                "backend": memory_summary.get("backend", "local_fallback"),
+                "live_hindsight": bool(memory_summary.get("live_hindsight", False)),
+                "cloud_configured": bool(memory_summary.get("cloud_configured", False)),
+                "bank_configured": bool(memory_summary.get("bank_configured", False)),
+                "bank_id": memory_summary.get("bank_id"),
+                "retained_count": int(memory_summary.get("retained_count", 0)),
+                "last_error": memory_summary.get("last_error", ""),
+            },
+            "warnings": list(self._startup_warnings),
+        }
+
+    def seed_demo_memory(self) -> Dict[str, Any]:
+        """Idempotently seed interconnected synthetic hospital security memories.
+
+        Uses only existing memory (`records`, `retain_incident`) and storage (`set_demo_state`)
+        interfaces. Falls back cleanly to local memory storage when Hindsight Cloud is unavailable.
+        """
+        demo_cases: List[Tuple[Alert, AnalystVerdict]] = [
+            (
+                Alert(
+                    alert_id="DEMO-MEM-001",
+                    surface=Surface.EHR_DB,
+                    timestamp=datetime(2026, 12, 10, 2, 0, tzinfo=timezone.utc),
+                    account="rad_backup_svc",
+                    app_id="pacs-nightly-backup",
+                    source_ip="10.24.8.12",
+                    external_domain="pacs-vault.hospital.internal",
+                    phi_types=["imaging_metadata", "mrn"],
+                    query_count=420,
+                    description=(
+                        "Scheduled nightly radiology PACS backup transferred imaging metadata "
+                        "to approved hospital archive pacs-vault.hospital.internal."
+                    ),
+                    metadata={
+                        "title": "Approved nightly radiology PACS backup",
+                        "department": "Radiology",
+                        "target_department": "Radiology",
+                        "user_role": "service_account",
+                        "patient_cohort": "radiology-pacs-archive",
+                    },
+                ),
+                AnalystVerdict(
+                    alert_id="DEMO-MEM-001",
+                    verdict=VerdictType.FALSE_POSITIVE,
+                    note=(
+                        "Verified legitimate scheduled 02:00 UTC radiology backup under CHG-4412 "
+                        "to previously approved destination pacs-vault.hospital.internal; "
+                        "zero external egress and scope limited to imaging_metadata and mrn."
+                    ),
+                    analyst_id="soc_demo_seed",
+                    timestamp=datetime(2026, 12, 10, 8, 15, tzinfo=timezone.utc),
+                ),
+            ),
+            (
+                Alert(
+                    alert_id="DEMO-MEM-002",
+                    surface=Surface.OUTBOUND_API,
+                    timestamp=datetime(2026, 12, 12, 2, 14, tzinfo=timezone.utc),
+                    account="rad_backup_svc",
+                    app_id="pacs-nightly-backup",
+                    source_ip="10.24.8.12",
+                    external_domain="radiology-drop.external-transfer.example",
+                    phi_types=["imaging_metadata", "mrn", "diagnosis", "ssn"],
+                    query_count=1850,
+                    description=(
+                        "Radiology backup service exported 1850 records including diagnosis and SSN "
+                        "to unapproved external destination radiology-drop.external-transfer.example."
+                    ),
+                    metadata={
+                        "title": "Suspicious radiology export to unapproved destination",
+                        "department": "Radiology",
+                        "target_department": "Oncology",
+                        "user_role": "service_account",
+                        "patient_cohort": "radiology-oncology-bulk",
+                    },
+                ),
+                AnalystVerdict(
+                    alert_id="DEMO-MEM-002",
+                    verdict=VerdictType.CONFIRMED_THREAT,
+                    note=(
+                        "Behavioural deviation from approved backup DEMO-MEM-001: same "
+                        "rad_backup_svc account and pacs-nightly-backup app, but destination "
+                        "changed from pacs-vault.hospital.internal to unapproved external domain "
+                        "radiology-drop.external-transfer.example with expanded PHI (diagnosis, ssn) "
+                        "and 4x record volume."
+                    ),
+                    analyst_id="soc_demo_seed",
+                    timestamp=datetime(2026, 12, 12, 9, 5, tzinfo=timezone.utc),
+                ),
+            ),
+            (
+                Alert(
+                    alert_id="DEMO-MEM-003",
+                    surface=Surface.IAM,
+                    timestamp=datetime(2026, 12, 13, 3, 5, tzinfo=timezone.utc),
+                    account="nurse.synth_keller",
+                    app_id="hospital-sso",
+                    source_ip="198.51.100.77",
+                    external_domain="sso-relay.untrusted.example",
+                    phi_types=[],
+                    query_count=14,
+                    description=(
+                        "14 failed MFA attempts for nurse.synth_keller followed by off-network "
+                        "login from 198.51.100.77 and attempted role elevation to EHR bulk export."
+                    ),
+                    metadata={
+                        "title": "Compromised employee account login and privilege escalation",
+                        "department": "Emergency",
+                        "target_department": "Oncology",
+                        "user_role": "registered_nurse",
+                    },
+                ),
+                AnalystVerdict(
+                    alert_id="DEMO-MEM-003",
+                    verdict=VerdictType.CONFIRMED_THREAT,
+                    note=(
+                        "Confirmed compromised employee account nurse.synth_keller via credential "
+                        "phishing: repeated failed MFA followed by off-network login from "
+                        "198.51.100.77 and unauthorized EHR export privilege request."
+                    ),
+                    analyst_id="soc_demo_seed",
+                    timestamp=datetime(2026, 12, 13, 7, 40, tzinfo=timezone.utc),
+                ),
+            ),
+            (
+                Alert(
+                    alert_id="DEMO-MEM-004",
+                    surface=Surface.EHR_DB,
+                    timestamp=datetime(2026, 12, 13, 3, 18, tzinfo=timezone.utc),
+                    account="nurse.synth_keller",
+                    app_id="ehr-clinical-portal",
+                    source_ip="198.51.100.77",
+                    external_domain=None,
+                    phi_types=["mrn", "diagnosis", "billing_code", "ssn"],
+                    query_count=312,
+                    description=(
+                        "Unusual 03:18 UTC off-hours bulk EHR lookup of 312 oncology inpatient "
+                        "charts by Emergency nurse account nurse.synth_keller from 198.51.100.77."
+                    ),
+                    metadata={
+                        "title": "Unusual off-hours cross-department EHR access",
+                        "department": "Emergency",
+                        "target_department": "Oncology",
+                        "user_role": "registered_nurse",
+                        "patient_cohort": "oncology-inpatient",
+                    },
+                ),
+                AnalystVerdict(
+                    alert_id="DEMO-MEM-004",
+                    verdict=VerdictType.CONFIRMED_THREAT,
+                    note=(
+                        "Linked to compromised IAM session DEMO-MEM-003: nurse.synth_keller was "
+                        "off-roster at 03:18 UTC and queried 312 out-of-department oncology charts "
+                        "containing SSN and billing PHI from suspicious IP 198.51.100.77."
+                    ),
+                    analyst_id="soc_demo_seed",
+                    timestamp=datetime(2026, 12, 13, 8, 10, tzinfo=timezone.utc),
+                ),
+            ),
+            (
+                Alert(
+                    alert_id="DEMO-MEM-005",
+                    surface=Surface.CHATBOT_AI,
+                    timestamp=datetime(2026, 12, 14, 6, 30, tzinfo=timezone.utc),
+                    account="dr.synth_patel",
+                    app_id="clinical-handover-assistant",
+                    source_ip="10.20.4.18",
+                    external_domain=None,
+                    phi_types=["diagnosis"],
+                    query_count=24,
+                    description=(
+                        "Routine 06:30 UTC shift handover summarization in internal clinical "
+                        "handover assistant for Oncology Ward B with zero external egress."
+                    ),
+                    metadata={
+                        "title": "Approved internal clinical handover assistant workflow",
+                        "department": "Oncology",
+                        "target_department": "Oncology",
+                        "user_role": "attending_physician",
+                        "patient_cohort": "oncology-ward-b",
+                    },
+                ),
+                AnalystVerdict(
+                    alert_id="DEMO-MEM-005",
+                    verdict=VerdictType.FALSE_POSITIVE,
+                    note=(
+                        "Verified routine Oncology Ward B shift handover on internal hospital "
+                        "VLAN 10.20.4.18 with zero external domain egress and diagnosis-only scope."
+                    ),
+                    analyst_id="soc_demo_seed",
+                    timestamp=datetime(2026, 12, 14, 9, 0, tzinfo=timezone.utc),
+                ),
+            ),
+        ]
+
+        warnings: List[str] = []
+        existing_ids: set[str] = set()
+        try:
+            existing_ids = {
+                str(rec.get("alert_id", ""))
+                for rec in self.memory.records()
+                if isinstance(rec, dict) and rec.get("alert_id")
+            }
+        except Exception as exc:
+            warnings.append(f"Could not inspect existing memory records before seeding: {exc}")
+
+        seeded_ids: List[str] = []
+        skipped_ids: List[str] = []
+        memory_backend = getattr(self.memory, "backend_name", "local_fallback")
+
+        for alert, verdict in demo_cases:
+            if alert.alert_id in existing_ids:
+                skipped_ids.append(alert.alert_id)
+                continue
+            try:
+                record = self.memory.retain_incident(
+                    alert=alert,
+                    verdict=verdict,
+                    analyst_note=verdict.note or "",
+                )
+                seeded_ids.append(alert.alert_id)
+                existing_ids.add(alert.alert_id)
+                memory_backend = record.backend
+            except Exception as exc:
+                warnings.append(f"Failed to seed demo memory '{alert.alert_id}': {exc}")
+
+        try:
+            self.storage.set_demo_state("demo_memory_seeded", "true")
+            self.storage.set_demo_state("demo_memory_seeded_at", utc_now().isoformat())
+        except (sqlite3.Error, OSError) as exc:
+            warnings.append(f"Could not update demo_state metadata after memory seeding: {exc}")
+
+        retained_count = len(existing_ids)
+        try:
+            retained_count = len(self.memory.records())
+        except Exception:
+            pass
+
+        return {
+            "seeded": len(seeded_ids),
+            "skipped": len(skipped_ids),
+            "total_demo_incidents": len(demo_cases),
+            "retained_count": retained_count,
+            "seeded_ids": seeded_ids,
+            "skipped_ids": skipped_ids,
+            "memory_backend": memory_backend,
+            "memory_is_live_hindsight": memory_backend == "hindsight_cloud",
+            "warnings": warnings,
+        }
+
 
 __all__ = [
     "ThreatMindService",
@@ -1116,4 +1569,3 @@ __all__ = [
     "InvalidAlertError",
     "StorageOperationError",
 ]
-
