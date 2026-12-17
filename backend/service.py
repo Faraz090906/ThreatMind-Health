@@ -22,8 +22,8 @@ from pydantic import ValidationError
 
 from agent import ThreatMindAgent, compare_investigations
 from memory import ThreatMindMemory
-from rules import run_deterministic_checks
-from schemas import (
+from backend.rules import run_deterministic_checks
+from backend.schemas import (
     Alert,
     AlertStatus,
     AnalystVerdict,
@@ -37,11 +37,11 @@ from schemas import (
     VerdictType,
     utc_now,
 )
-from storage import DEFAULT_DB_PATH, Storage
+from backend.storage import DEFAULT_DB_PATH, Storage
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INCIDENTS_PATH = PROJECT_ROOT / "data" / "incidents.json"
 
 

@@ -1,6 +1,6 @@
 """ThreatMind Health Streamlit application."""
 import streamlit as st
-from service import ThreatMindService
+from backend.service import ThreatMindService
 from ui.workbench import render_workbench
 from ui.memory_view import render_memory_inspector
 from ui.timeline_view import render_timeline_and_metrics

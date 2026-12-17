@@ -1,5 +1,5 @@
 """Shared contract integration checks using synthetic data and local memory."""
-from service import ThreatMindService
+from backend.service import ThreatMindService
 from backend.schemas import InvestigationMode, VerdictType
 from backend.rules import run_deterministic_checks
 
