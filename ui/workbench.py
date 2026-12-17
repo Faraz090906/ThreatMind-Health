@@ -1,11 +1,11 @@
 """Investigation workbench for the shared schema."""
 import streamlit as st
-from backend.schemas import InvestigationMode, Surface, VerdictType
+from backend.schemas import Alert, InvestigationMode, Surface, VerdictType
 from backend.rules import run_deterministic_checks
 
 
 def render_workbench(service):
-    alerts = service.list_alerts()
+    alerts = [Alert.model_validate(a) if isinstance(a, dict) else a for a in service.list_alerts()]
     surface = st.selectbox("Surface", ["All"] + [s.value for s in Surface])
     available = [a for a in alerts if surface == "All" or a.surface.value == surface]
     if not available:
@@ -15,7 +15,8 @@ def render_workbench(service):
     selected = st.session_state.pop("jump_alert", None)
     index = ids.index(selected) if selected in ids else 0
     aid = st.selectbox("Alert", ids, index=index)
-    alert = service.get_alert(aid)
+    raw_alert = service.get_alert(aid)
+    alert = Alert.model_validate(raw_alert) if isinstance(raw_alert, dict) else raw_alert
     st.subheader(alert.metadata.get("title", aid))
     st.write(alert.description)
     st.caption(f"{alert.surface.value} · {alert.timestamp.isoformat()} · {alert.account}")
@@ -25,7 +26,7 @@ def render_workbench(service):
         st.write(flags.suspicious_patterns)
     if st.button("Run side-by-side investigation", type="primary"):
         with st.spinner("Investigating"):
-            service.run_side_by_side(aid)
+            service.investigate_alert(aid)
     result = service.storage.get_dual_result(aid)
     if result:
         for col, report in zip(st.columns(2), (result.stateless, result.hindsight)):
