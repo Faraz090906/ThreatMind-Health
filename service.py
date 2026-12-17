@@ -649,7 +649,6 @@ class ThreatMindService:
                         stateless=stateless_report,
                         hindsight=hindsight_report,
                         rule_flags=hindsight_rule_flags,
-                        stateless_rule_flags=stateless_rule_flags,
                         recalled_memories=recalled_memories,
                         reflection=reflection_text,
                     )
@@ -795,10 +794,8 @@ class ThreatMindService:
             "alert": dual.alert.model_dump(mode="json"),
             "status": status.value if status else AlertStatus.INVESTIGATED.value,
             "rule_flags": _serialize_rule_flags(dual.rule_flags),
-            "stateless_rule_flags": (
-                _serialize_rule_flags(dual.stateless_rule_flags)
-                if dual.stateless_rule_flags is not None
-                else None
+            "stateless_rule_flags": _serialize_rule_flags(
+                run_deterministic_checks(dual.alert, history=[])
             ),
             "hindsight_rule_flags": _serialize_rule_flags(dual.rule_flags),
             "stateless": dual.stateless.model_dump(mode="json"),
