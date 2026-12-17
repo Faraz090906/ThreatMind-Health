@@ -191,7 +191,7 @@ def _score_rows(mode: InvestigationMode, rows: List[Dict[str, Any]]) -> Dict[str
     }
 
 
-def run_benchmark(use_live_apis: bool = False, limit: int = 24) -> Dict[str, Any]:
+def run_benchmark(use_live_apis: bool = False, limit: int = 24, delay_seconds: float = 0.0) -> Dict[str, Any]:
     with tempfile.TemporaryDirectory() as tmp:
         with Storage(Path(tmp) / "eval.db") as storage:
             storage.seed_from_json(ROOT / "data/incidents.json")
@@ -260,6 +260,8 @@ def run_benchmark(use_live_apis: bool = False, limit: int = 24) -> Dict[str, Any
                     baseline = agent.investigate_stateless(a, flags)
                     if agent.last_provider not in providers_used:
                         providers_used.append(agent.last_provider)
+                    if use_live_apis and delay_seconds > 0:
+                        time.sleep(delay_seconds)
 
                     assisted = agent.investigate_with_hindsight(
                         a,
@@ -271,6 +273,8 @@ def run_benchmark(use_live_apis: bool = False, limit: int = 24) -> Dict[str, Any
                     )
                     if agent.last_provider not in providers_used:
                         providers_used.append(agent.last_provider)
+                    if use_live_apis and delay_seconds > 0:
+                        time.sleep(delay_seconds)
 
                     recalled_ids = [m.incident_id for m in recalled]
                     expected_seeds = seed_by_chain.get(a.attack_chain_id or "", set())
@@ -388,5 +392,24 @@ if __name__ == "__main__":
         default=24,
         help="Balanced sample size across 4 surfaces x 2 labels (default: 24)",
     )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=None,
+        help="Seconds to pause between live Groq calls to avoid free-tier burst 429s (default: 2.0 when --live, 0.0 offline)",
+    )
+    parser.add_argument(
+        "--out",
+        type=str,
+        default="",
+        help="Optional path to save the JSON benchmark report",
+    )
     args = parser.parse_args()
-    print(json.dumps(run_benchmark(args.live, max(1, args.limit)), indent=2))
+    delay = (2.0 if args.live else 0.0) if args.delay is None else max(0.0, args.delay)
+    report = run_benchmark(args.live, max(1, args.limit), delay_seconds=delay)
+    rendered = json.dumps(report, indent=2)
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
