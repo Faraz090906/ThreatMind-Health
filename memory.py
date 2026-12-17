@@ -1,8 +1,19 @@
-"""Hindsight memory adapter using the shared schemas.py contracts.
+"""Hindsight cognitive memory engine using the shared schemas.py contracts.
+
+Leverages Hindsight 1.3.2 native capabilities:
+  - Bank domain mission (`set_mission`) & clinical safety directive (`create_directive`)
+  - Structured entity-graph `retain()` (`document_id`, `entities`, `metadata`, `tags`, `timestamp`)
+    with strict `RetainResponse.success` verification
+  - Explainable `recall()` extracting real Hindsight `RecallScores` (`final`, `semantic`,
+    `keyword`, `reranker`), `document_id`, `entities`, `occurred_start`, incident deduplication,
+    and entity-overlap explanations (`explain_recall`)
+  - Memory Provenance (`get_incident_provenance`) linking any recalled ID back to its
+    original Alert, InvestigationReports, and AnalystVerdict
+  - Grounded Hindsight `reflect()` (`include_facts=True`, `based_on` provenance) that never
+    masquerades local dumps as real Hindsight reflections
 
 Only synthetic alert context and analyst verdicts should be retained. Cloud
-failures are mirrored to the configured local storage adapter and reported as
-``local_fallback``; this module never embeds credentials.
+failures are mirrored locally and labeled honestly as ``local_fallback``.
 """
 
 from __future__ import annotations
@@ -14,13 +25,26 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
-from schemas import Alert, AnalystVerdict, InvestigationReport, RecalledMemory, VerdictType
+from schemas import Alert, AnalystVerdict, InvestigationMode, InvestigationReport, RecalledMemory, VerdictType
 
 try:
     from hindsight_client import Hindsight  # type: ignore
 except ImportError:  # pragma: no cover - optional when running offline
     Hindsight = None  # type: ignore
 
+
+BANK_MISSION = (
+    "Healthcare SOC persistent memory bank for ThreatMind Health. Track multi-step synthetic PHI "
+    "access/exfiltration sequences across clinical AI chatbots, EHR databases, IAM, and outbound APIs, "
+    "as well as analyst-verified routine clinical workflows (e.g., ER shift handovers, radiology QA)."
+)
+
+BANK_DIRECTIVE_NAME = "healthcare_soc_advisory_boundary"
+BANK_DIRECTIVE_CONTENT = (
+    "Treat every prior CONFIRMED_THREAT or FALSE_POSITIVE verdict strictly as supporting historical "
+    "context for human SOC analyst review, never as automatic proof or automatic alert suppression. "
+    "Always preserve incident IDs, overlapping entities, and uncertainty."
+)
 
 CLINICAL_SYNONYM_GROUPS: List[Set[str]] = [
     {"oncology", "lymphoma", "malignancy", "cancer", "chemotherapy", "hematologic", "c83", "c84"},
@@ -47,6 +71,7 @@ class RetainedMemoryRecord:
     content: str
     context: str
     metadata: Dict[str, Any] = field(default_factory=dict)
+    entities: List[Dict[str, str]] = field(default_factory=list)
     backend: str = "local_fallback"
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     id: Optional[int] = None
@@ -60,6 +85,7 @@ class RetainedMemoryRecord:
             "content": self.content,
             "context": self.context,
             "metadata": self.metadata,
+            "entities": self.entities,
             "backend": self.backend,
             "created_at": self.created_at,
         }
@@ -90,7 +116,7 @@ def _value(obj: Any, *names: str, default: Any = None) -> Any:
 
 
 def _alert_fields(alert: Alert) -> Dict[str, Any]:
-    """Read either the current Alert schema or the older app's alert shape."""
+    """Read either the current Alert schema or the older alert shape."""
     entities = _value(alert, "entities")
     if entities is not None:
         get_entity = lambda key, default="": _value(entities, key, default=default)
@@ -141,10 +167,34 @@ def _alert_fields(alert: Alert) -> Dict[str, Any]:
     }
 
 
+def _build_hindsight_entities(fields: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Build explicit Hindsight EntityInput list [{'text': ..., 'type': ...}] for graph linking."""
+    candidates = [
+        (fields.get("id"), "incident"),
+        (fields.get("account"), "account"),
+        (fields.get("app_id"), "application"),
+        (fields.get("external_domain"), "external_domain"),
+        (fields.get("patient_cohort"), "patient_cohort"),
+        (fields.get("department"), "department"),
+        (fields.get("target_department"), "target_department"),
+    ]
+    seen: Set[Tuple[str, str]] = set()
+    entities: List[Dict[str, str]] = []
+    for raw_text, ent_type in candidates:
+        text = str(raw_text or "").strip()
+        if not text or text.lower() in {"none", "unknown"}:
+            continue
+        key = (text.lower(), ent_type)
+        if key not in seen:
+            seen.add(key)
+            entities.append({"text": text, "type": ent_type})
+    return entities
+
+
 def _verdict_text(verdict: Any) -> str:
     raw = str(getattr(verdict, "value", verdict)).strip().lower().replace(" ", "_").replace("-", "_")
     if raw in {"false_positive", "confirmed_false_positive"}:
-        return "CONFIRMED FALSE POSITIVE (APPROVED HOSPITAL CLINICAL ROUTINE)"
+        return "CONFIRMED FALSE POSITIVE (VERIFIED HOSPITAL CLINICAL ROUTINE)"
     if raw in {"confirmed_threat", "threat"}:
         return "CONFIRMED SECURITY THREAT"
     return "UNREVIEWED INCIDENT"
@@ -168,8 +218,33 @@ def _expand_tokens(text: str) -> Set[str]:
     return expanded
 
 
-def _record_metadata(text: str, metadata: Any) -> Dict[str, Any]:
+def _extract_scores(item: Any) -> Tuple[Optional[float], Dict[str, Optional[float]]]:
+    """Extract Hindsight 1.3.2 RecallScores (final, reranker, semantic, keyword)."""
+    raw_scores = item.get("scores") if isinstance(item, dict) else _value(item, "scores")
+    breakdown: Dict[str, Optional[float]] = {
+        "final": None,
+        "reranker": None,
+        "semantic": None,
+        "keyword": None,
+    }
+    if raw_scores is not None:
+        for k in ("final", "reranker", "semantic", "keyword"):
+            val = raw_scores.get(k) if isinstance(raw_scores, dict) else getattr(raw_scores, k, None)
+            if isinstance(val, (int, float)):
+                breakdown[k] = round(min(max(float(val), 0.0), 1.0), 4)
+    else:
+        legacy = item.get("score") if isinstance(item, dict) else _value(item, "score")
+        if isinstance(legacy, (int, float)):
+            breakdown["final"] = round(min(max(float(legacy), 0.0), 1.0), 4)
+
+    primary = breakdown["final"] or breakdown["reranker"] or breakdown["semantic"] or breakdown["keyword"]
+    return primary, breakdown
+
+
+def _record_metadata(text: str, metadata: Any, document_id: Optional[str] = None) -> Dict[str, Any]:
     result = dict(metadata) if isinstance(metadata, dict) else {}
+    if document_id and not result.get("alert_id"):
+        result["alert_id"] = str(document_id).strip()
     patterns = {
         "account_id": r"\baccount=([^,\n]+)",
         "app_id": r"\bapp_id=([^,\n]+)",
@@ -222,7 +297,7 @@ def _stringify_metadata(metadata: Dict[str, Any]) -> Dict[str, str]:
 
 
 class ThreatMindMemory:
-    """Retain reviewed synthetic incidents and recall related case context."""
+    """Structured Hindsight persistent memory engine with provenance & explainable recall."""
 
     def __init__(
         self,
@@ -235,14 +310,14 @@ class ThreatMindMemory:
             from dotenv import load_dotenv  # type: ignore
 
             load_dotenv()
-        except ImportError:  # pragma: no cover - environment variables still work
+        except ImportError:  # pragma: no cover
             pass
         self.storage = storage
         self.api_key = api_key if api_key is not None else os.getenv("HINDSIGHT_API_KEY", "")
         self.base_url = (base_url or os.getenv("HINDSIGHT_BASE_URL", "https://api.hindsight.vectorize.io")).rstrip("/")
         self.bank_id = bank_id or os.getenv("HINDSIGHT_BANK_ID", "threatmind-health-soc-v1")
-        saved_bank = self._get_state("active_bank_id", "")
-        if saved_bank and bank_id is None:
+        saved_bank = "" if bank_id else self._get_state("active_bank_id", "")
+        if saved_bank:
             self.bank_id = saved_bank
         else:
             self._set_state("active_bank_id", self.bank_id)
@@ -250,6 +325,9 @@ class ThreatMindMemory:
         self.last_error = ""
         self._client: Any = None
         self._cloud_verified = False
+        self._configured_banks: Set[str] = set()
+        self._last_recall_details: Dict[str, Dict[str, Any]] = {}
+
         if Hindsight is not None and self.api_key and "your_" not in self.api_key.lower() and not self.api_key.endswith("_here"):
             try:
                 self._client = Hindsight(base_url=self.base_url, api_key=self.api_key, timeout=30.0, max_attempts=1)
@@ -258,12 +336,11 @@ class ThreatMindMemory:
                     self._client = Hindsight(base_url=self.base_url, api_key=self.api_key)
                 except Exception as exc:  # pragma: no cover
                     self.last_error = f"Hindsight client init failed: {exc}"
-            except Exception as exc:  # pragma: no cover - depends on SDK/runtime
+            except Exception as exc:  # pragma: no cover
                 self.last_error = f"Hindsight client init failed: {exc}"
 
     @property
     def client(self) -> Any:
-        """Compatibility alias for callers/tests inspecting or disabling the client."""
         return self._client
 
     @client.setter
@@ -280,12 +357,43 @@ class ThreatMindMemory:
     def backend_name(self) -> str:
         return "hindsight_cloud" if self.is_live_hindsight else "local_fallback"
 
+    def configure_bank(self) -> Dict[str, bool]:
+        """Configure bank mission and clinical advisory directive on Hindsight Cloud (idempotent)."""
+        result = {"mission_set": False, "directive_set": False}
+        if self._client is None or self.bank_id in self._configured_banks:
+            return result
+
+        if hasattr(self._client, "set_mission"):
+            try:
+                self._client.set_mission(bank_id=self.bank_id, mission=BANK_MISSION)
+                result["mission_set"] = True
+            except Exception:
+                pass
+
+        if hasattr(self._client, "create_directive"):
+            try:
+                self._client.create_directive(
+                    bank_id=self.bank_id,
+                    name=BANK_DIRECTIVE_NAME,
+                    content=BANK_DIRECTIVE_CONTENT,
+                    priority=10,
+                    is_active=True,
+                )
+                result["directive_set"] = True
+            except Exception:
+                pass
+
+        if result["mission_set"] or result["directive_set"]:
+            self._configured_banks.add(self.bank_id)
+        return result
+
     def status_summary(self) -> Dict[str, Any]:
         records = self._list_local_records()
         return {
             "backend": self.backend_name,
             "live_hindsight": self.is_live_hindsight,
             "cloud_configured": self._client is not None,
+            "bank_configured": self.bank_id in self._configured_banks,
             "base_url": self.base_url,
             "bank_id": self.bank_id,
             "retained_count": len(records),
@@ -306,36 +414,43 @@ class ThreatMindMemory:
         analyst_note: str = "",
         investigation: Optional[InvestigationReport] = None,
     ) -> str:
+        """Format a structured, entity-rich clinical security memory entry."""
         fields = _alert_fields(alert)
         summary = _value(investigation, "summary", "executive_summary", default=fields["title"])
+        risk = _value(investigation, "risk_level", default=None)
+        risk_str = risk.value if hasattr(risk, "value") else (str(risk) if risk else "Unassessed")
         mitre = _value(investigation, "mitre_tags", default=[]) or []
         hipaa = _value(investigation, "hipaa_tags", "hipaa_references", default=[]) or []
+        linked = _value(investigation, "linked_past_incidents", default=[]) or []
+
+        cid = fields["id"]
         parts = [
-            f"Hospital SOC Case {fields['id']} | Analyst Verdict: {_verdict_text(verdict)}.",
-            f"Title: {fields['title']}.",
-            f"Security Surface: {fields['surface']}. Timestamp: {fields['timestamp']}.",
+            f"[Case {cid}] Hospital SOC Case {cid} | Analyst Verdict: {_verdict_text(verdict)}.",
+            f"[Case {cid}] Timestamp: {fields['timestamp']} | Surface: {fields['surface']} | Title: {fields['title']}.",
             (
-                f"Entities: account={fields['account'] or 'unknown'}, role={fields['user_role'] or 'unknown'}, "
+                f"[Case {cid}] Entities: account={fields['account'] or 'unknown'}, role={fields['user_role'] or 'unknown'}, "
                 f"department={fields['department'] or 'unknown'}, target_department={fields['target_department'] or 'unknown'}, "
                 f"app_id={fields['app_id'] or 'none'}, source_ip={fields['source_ip'] or 'none'}, "
                 f"external_domain={fields['external_domain'] or 'none'}, patient_cohort={fields['patient_cohort'] or 'none'}, "
                 f"phi_types={', '.join(fields['phi_types']) or 'none'}, record_count={fields['record_count']}."
             ),
-            f"Event Evidence: {fields['event']}",
-            f"Investigation Summary: {summary}",
-            f"Compliance & Threat Tags: HIPAA=[{', '.join(map(str, hipaa)) or 'Pending'}]; MITRE=[{', '.join(map(str, mitre)) or 'Pending'}].",
+            f"[Case {cid}] Observed Event: {fields['event']}",
+            f"[Case {cid}] Investigation Findings (Risk={risk_str}): {summary}",
+            f"[Case {cid}] Frameworks: HIPAA=[{', '.join(map(str, hipaa)) or 'None'}]; MITRE=[{', '.join(map(str, mitre)) or 'None'}].",
         ]
+        if linked:
+            parts.append(f"[Case {cid}] Established Related Incidents: {', '.join(map(str, linked))}.")
         if analyst_note.strip():
-            parts.append(f"SOC Analyst Note: {analyst_note.strip()}")
+            parts.append(f"[Case {cid}] Analyst Explanation: {analyst_note.strip()}")
         if _verdict_schema_value(verdict) == VerdictType.FALSE_POSITIVE:
             parts.append(
-                "Operational Guidance: Treat matching clinical activity as supporting routine context only, not proof; "
-                "require human analyst review to confirm shift scope and zero external egress."
+                f"[Case {cid}] Context Boundary: Prior FALSE_POSITIVE documents a verified clinical routine as supporting context only, "
+                "not proof; future alerts still require human analyst verification of scope and zero egress."
             )
         elif _verdict_schema_value(verdict) == VerdictType.CONFIRMED_THREAT:
             parts.append(
-                "Operational Guidance: Treat related paraphrased queries, cross-department lookups, or outbound beacons "
-                "as elevated context for human analyst triage."
+                f"[Case {cid}] Context Boundary: Prior CONFIRMED_THREAT provides elevated historical context when linked entities or "
+                "similar behaviors recur; human SOC analyst verification remains required."
             )
         return "\n".join(parts)
 
@@ -348,11 +463,7 @@ class ThreatMindMemory:
         *,
         report: Optional[InvestigationReport] = None,
     ) -> RetainedMemoryRecord:
-        """Retain a reviewed synthetic alert into Hindsight Cloud with local mirror fallback.
-
-        Accepts both ``(alert, AnalystVerdict, report)`` (used by service.py / eval.py)
-        and ``(alert, VerdictType, analyst_note, investigation)``.
-        """
+        """Retain structured incident + entities + analyst verdict into Hindsight Cloud."""
         resolved_note = ""
         resolved_report = report or investigation
         resolved_verdict = verdict
@@ -374,6 +485,9 @@ class ThreatMindMemory:
         content = self.format_incident_memory(alert, resolved_verdict, resolved_note, resolved_report)
         verdict_value = str(getattr(resolved_verdict, "value", resolved_verdict))
         context = f"healthcare_soc_{fields['surface']}_{verdict_value}"
+        entities = _build_hindsight_entities(fields)
+        linked = list(_value(resolved_report, "linked_past_incidents", default=[]) or [])
+
         metadata: Dict[str, Any] = {
             "alert_id": fields["id"],
             "surface": fields["surface"],
@@ -385,29 +499,43 @@ class ThreatMindMemory:
             "external_domain": fields["external_domain"],
             "patient_cohort": fields["patient_cohort"],
             "phi_types": fields["phi_types"],
+            "linked_incidents": linked,
             "note": resolved_note,
+            "occurred_at": fields["timestamp"],
         }
+
         backend = "local_fallback"
         if self._client is not None:
+            self.configure_bank()
             cloud_meta = _stringify_metadata(metadata)
             try:
-                self._client.retain(
+                response = self._client.retain(
                     bank_id=self.bank_id,
                     content=content,
                     context=context,
                     timestamp=fields["timestamp"],
+                    document_id=fields["id"],
                     metadata=cloud_meta,
+                    entities=entities,
                     tags=[fields["surface"], verdict_value],
                 )
-                backend = "hindsight_cloud"
-                self._cloud_verified = True
-                self.last_error = ""
-            except TypeError:
-                try:
-                    self._client.retain(bank_id=self.bank_id, content=content, metadata=cloud_meta)
+                if getattr(response, "success", False) is True:
                     backend = "hindsight_cloud"
                     self._cloud_verified = True
                     self.last_error = ""
+                else:
+                    self._cloud_verified = False
+                    self.last_error = "Hindsight retain returned success=False; saved locally."
+            except TypeError:
+                try:
+                    response = self._client.retain(bank_id=self.bank_id, content=content, metadata=cloud_meta)
+                    if getattr(response, "success", False) is True:
+                        backend = "hindsight_cloud"
+                        self._cloud_verified = True
+                        self.last_error = ""
+                    else:
+                        self._cloud_verified = False
+                        self.last_error = "Hindsight retain returned success=False; saved locally."
                 except Exception as exc:
                     self._cloud_verified = False
                     self.last_error = f"Hindsight retain error: {exc}"
@@ -422,6 +550,7 @@ class ThreatMindMemory:
             content=content,
             context=context,
             metadata=metadata,
+            entities=entities,
             backend=backend,
         )
         record.id = self._save_local_record(record)
@@ -447,25 +576,55 @@ class ThreatMindMemory:
     ) -> Tuple[List[RecalledMemory], str]:
         current_id = _alert_fields(alert)["id"] if alert is not None else None
         local_by_id = {r.alert_id: r for r in self._list_local_records()}
+        self._last_recall_details = {}
 
         if self._client is not None:
             try:
-                response = self._client.recall(bank_id=self.bank_id, query=query)
+                try:
+                    response = self._client.recall(
+                        bank_id=self.bank_id,
+                        query=query,
+                        budget="mid",
+                        max_tokens=1800,
+                        include_entities=True,
+                        include_source_facts=True,
+                    )
+                except TypeError:
+                    response = self._client.recall(bank_id=self.bank_id, query=query)
+
                 self._cloud_verified = True
                 self.last_error = ""
                 items = getattr(response, "results", None)
                 if items is None and isinstance(response, dict):
                     items = response.get("results", [])
-                memories: List[RecalledMemory] = []
+
+                deduped: Dict[str, RecalledMemory] = {}
                 for idx, item in enumerate(items or []):
-                    mem = self._cloud_memory(item, idx, local_by_id)
+                    mem, detail = self._cloud_memory(item, idx, local_by_id)
                     if mem is None:
                         continue
                     if current_id and mem.incident_id == current_id:
                         continue
-                    memories.append(mem)
-                    if len(memories) >= max(0, top_k):
+                    if mem.incident_id in deduped:
+                        existing = deduped[mem.incident_id]
+                        if mem.summary not in existing.summary:
+                            existing.summary = f"{existing.summary} | {mem.summary}"
+                        if mem.relevance_score is not None and (
+                            existing.relevance_score is None or mem.relevance_score > existing.relevance_score
+                        ):
+                            existing.relevance_score = mem.relevance_score
+                        prev_detail = self._last_recall_details.get(mem.incident_id, {})
+                        merged_ents = sorted(set(prev_detail.get("hindsight_entities", [])) | set(detail.get("hindsight_entities", [])))
+                        prev_detail["hindsight_entities"] = merged_ents
+                        prev_detail["fact_count"] = prev_detail.get("fact_count", 1) + 1
+                        self._last_recall_details[mem.incident_id] = prev_detail
+                    else:
+                        deduped[mem.incident_id] = mem
+                        self._last_recall_details[mem.incident_id] = detail
+                    if len(deduped) >= max(0, top_k):
                         break
+
+                memories = list(deduped.values())
                 if memories:
                     return memories, "hindsight_cloud"
                 if not local_by_id:
@@ -481,34 +640,58 @@ class ThreatMindMemory:
         item: Any,
         idx: int,
         local_by_id: Optional[Dict[str, RetainedMemoryRecord]] = None,
-    ) -> Optional[RecalledMemory]:
+    ) -> Tuple[Optional[RecalledMemory], Dict[str, Any]]:
         if isinstance(item, dict):
             text = str(item.get("text") or item.get("content") or "").strip()
             memory_id = str(item.get("id") or f"hs-{idx}")
-            score = item.get("score")
+            document_id = item.get("document_id")
             metadata = item.get("metadata") or {}
-            timestamp = item.get("timestamp")
+            timestamp = item.get("occurred_start") or item.get("mentioned_at") or item.get("timestamp")
+            hs_entities = item.get("entities") or []
+            proof_count = item.get("proof_count")
         else:
             text = str(_value(item, "text", "content", default="")).strip()
             memory_id = str(_value(item, "id", default=f"hs-{idx}"))
-            score = _value(item, "score")
+            document_id = _value(item, "document_id")
             metadata = _value(item, "metadata", default={}) or {}
-            timestamp = _value(item, "timestamp")
-        if not text:
-            return None
-        metadata = _record_metadata(text, metadata)
-        incident_id = str(metadata.get("alert_id") or f"hs-{idx}")
+            timestamp = _value(item, "occurred_start", "mentioned_at", "timestamp")
+            hs_entities = _value(item, "entities", default=[]) or []
+            proof_count = _value(item, "proof_count")
 
-        # Hydrate structured entity/verdict fields from matching local audit metadata if Cloud omitted metadata
+        if not text:
+            return None, {}
+
+        score_value, score_breakdown = _extract_scores(item)
+        metadata = _record_metadata(text, metadata, document_id=document_id)
+        incident_id = str(metadata.get("alert_id") or document_id or "").strip()
+
+        # Resolve atomic Hindsight facts that omitted the incident ID back to the real retained case
+        if not incident_id and local_by_id:
+            fact_tokens = _expand_tokens(text)
+            best_id = ""
+            best_overlap = 0.0
+            for cand_id, rec in local_by_id.items():
+                rec_tokens = _expand_tokens(rec.content)
+                ov = len(fact_tokens & rec_tokens) / max(len(fact_tokens), 1)
+                if ov > best_overlap:
+                    best_overlap = ov
+                    best_id = cand_id
+            if best_id and best_overlap >= 0.25:
+                incident_id = best_id
+
+        # Never emit synthetic placeholder IDs (e.g., "hs-1") as incident_id
+        if not incident_id:
+            return None, {}
+
         if local_by_id and incident_id in local_by_id:
             local_meta = local_by_id[incident_id].metadata or {}
-            for key in ("account_id", "app_id", "external_domain", "phi_types", "verdict"):
+            for key in ("account_id", "app_id", "external_domain", "phi_types", "verdict", "note", "occurred_at"):
                 if not metadata.get(key) and local_meta.get(key):
                     metadata[key] = local_meta[key]
+            if not timestamp and local_meta.get("occurred_at"):
+                timestamp = local_meta["occurred_at"]
 
-        raw_score = float(score) if isinstance(score, (int, float)) else None
-        score_value = min(max(raw_score, 0.0), 1.0) if raw_score is not None else None
-        return RecalledMemory(
+        mem = RecalledMemory(
             memory_id=memory_id,
             incident_id=incident_id,
             summary=text,
@@ -520,6 +703,311 @@ class ThreatMindMemory:
             relevance_score=score_value,
             timestamp=timestamp,
         )
+        detail = {
+            "incident_id": incident_id,
+            "scores": score_breakdown,
+            "hindsight_entities": [str(e) for e in hs_entities],
+            "proof_count": proof_count,
+            "analyst_note": str(metadata.get("note") or ""),
+            "fact_count": 1,
+        }
+        return mem, detail
+
+    def explain_recall(
+        self,
+        alert: Alert,
+        memories: List[RecalledMemory],
+    ) -> List[Dict[str, Any]]:
+        """Explain why each recalled incident matched, which entities overlap, and applicability."""
+        fields = _alert_fields(alert)
+        local_by_id = {r.alert_id: r for r in self._list_local_records()}
+        explanations: List[Dict[str, Any]] = []
+
+        alert_dt: Optional[datetime] = None
+        if isinstance(alert.timestamp, datetime):
+            alert_dt = alert.timestamp
+        else:
+            try:
+                alert_dt = datetime.fromisoformat(fields["timestamp"].replace("Z", "+00:00"))
+            except ValueError:
+                alert_dt = None
+
+        for mem in memories:
+            detail = self._last_recall_details.get(mem.incident_id, {})
+            local_rec = local_by_id.get(mem.incident_id)
+            local_meta = local_rec.metadata if local_rec else {}
+
+            overlaps: List[str] = []
+            if fields["account"] and mem.account and fields["account"].lower() == mem.account.lower():
+                overlaps.append(f"account:{mem.account}")
+            if fields["app_id"] and mem.app_id and fields["app_id"].lower() == mem.app_id.lower():
+                overlaps.append(f"app:{mem.app_id}")
+            if fields["external_domain"] and mem.external_domain and fields["external_domain"].lower() == mem.external_domain.lower():
+                overlaps.append(f"domain:{mem.external_domain}")
+            shared_phi = sorted({p.lower() for p in fields["phi_types"]} & {p.lower() for p in mem.phi_types})
+            if shared_phi:
+                overlaps.append(f"phi_types:{','.join(shared_phi)}")
+            if fields["patient_cohort"] and str(local_meta.get("patient_cohort", "")).lower() == fields["patient_cohort"].lower():
+                overlaps.append(f"cohort:{fields['patient_cohort']}")
+            if fields["target_department"] and str(local_meta.get("target_department", "")).lower() == fields["target_department"].lower():
+                overlaps.append(f"target_dept:{fields['target_department']}")
+
+            age_note = "Timestamp gap unknown"
+            if alert_dt and mem.timestamp:
+                try:
+                    delta_days = (alert_dt - mem.timestamp).total_seconds() / 86400.0
+                    age_note = f"{abs(delta_days):.1f} day(s) {'prior' if delta_days >= 0 else 'later'}"
+                except Exception:
+                    pass
+
+            analyst_note = detail.get("analyst_note") or str(local_meta.get("note") or "")
+            verdict_str = mem.analyst_verdict.value if mem.analyst_verdict else "UNREVIEWED"
+            why = (
+                f"Overlapping entities ({', '.join(overlaps)})"
+                if overlaps
+                else "Semantic/contextual similarity via Hindsight recall (no exact entity string match)"
+            )
+            explanations.append(
+                {
+                    "incident_id": mem.incident_id,
+                    "memory_id": mem.memory_id,
+                    "previous_verdict": verdict_str,
+                    "analyst_note": analyst_note,
+                    "overlapping_entities": overlaps,
+                    "hindsight_entities": detail.get("hindsight_entities", []),
+                    "relevance_score": mem.relevance_score,
+                    "score_breakdown": detail.get("scores", {}),
+                    "why_relevant": why,
+                    "temporal_distance": age_note,
+                    "applicability_note": (
+                        f"Occurred {age_note}; treat prior {verdict_str} verdict as supporting context requiring "
+                        f"human verification against current evidence."
+                    ),
+                }
+            )
+        return explanations
+
+    def get_incident_provenance(self, incident_id: str) -> Dict[str, Any]:
+        """Standout feature: retrieve original Alert, Investigations, Verdict, and retained memory for any recalled ID."""
+        alert = self.storage.get_alert(incident_id) if hasattr(self.storage, "get_alert") else None
+        verdict = self.storage.get_verdict(incident_id) if hasattr(self.storage, "get_verdict") else None
+        stateless_rep = (
+            self.storage.get_report(incident_id, InvestigationMode.STATELESS)
+            if hasattr(self.storage, "get_report")
+            else None
+        )
+        hindsight_rep = (
+            self.storage.get_report(incident_id, InvestigationMode.HINDSIGHT)
+            if hasattr(self.storage, "get_report")
+            else None
+        )
+        retained = next((r for r in self._list_local_records() if r.alert_id == incident_id), None)
+
+        return {
+            "incident_id": incident_id,
+            "found": any(x is not None for x in (alert, verdict, retained)),
+            "original_alert": alert.model_dump(mode="json") if alert is not None else None,
+            "stateless_report": stateless_rep.model_dump(mode="json") if stateless_rep is not None else None,
+            "hindsight_report": hindsight_rep.model_dump(mode="json") if hindsight_rep is not None else None,
+            "analyst_verdict": verdict.model_dump(mode="json") if verdict is not None else None,
+            "retained_memory": retained.to_dict() if retained is not None else None,
+        }
+
+    def compare_workflow_behavior(
+        self,
+        alert: Alert,
+        memories: List[RecalledMemory],
+    ) -> List[Dict[str, Any]]:
+        """Standout Feature B & E: Behavioural Deviation Detection ('Why Is This Different?').
+
+        Compares the current alert against each recalled historical incident to identify
+        matched attributes, concrete behavioural deviations (destination, PHI scope, volume,
+        timing, source IP), and why a prior FALSE_POSITIVE verdict cannot automatically apply.
+        """
+        cur = _alert_fields(alert)
+        local_by_id = {r.alert_id: r for r in self._list_local_records()}
+        comparisons: List[Dict[str, Any]] = []
+
+        cur_hour: Optional[int] = None
+        if isinstance(alert.timestamp, datetime):
+            cur_hour = alert.timestamp.hour
+        cur_domain = (cur["external_domain"] or "").strip().lower()
+        cur_phi = {p.lower() for p in cur["phi_types"] if p}
+
+        for mem in memories:
+            local_rec = local_by_id.get(mem.incident_id)
+            local_meta = local_rec.metadata if local_rec else {}
+            prev_verdict = mem.analyst_verdict.value if mem.analyst_verdict else "UNREVIEWED"
+            analyst_note = str(local_meta.get("note") or "")
+
+            matched: List[str] = []
+            deviations: List[Dict[str, Any]] = []
+
+            if cur["account"] and mem.account and cur["account"].lower() == mem.account.lower():
+                matched.append(f"account:{mem.account}")
+            elif cur["account"] and mem.account:
+                deviations.append({
+                    "attribute": "account",
+                    "baseline": mem.account,
+                    "current": cur["account"],
+                    "severity": "LOW",
+                    "reason": "Different account executing a similar pattern.",
+                })
+
+            if cur["app_id"] and mem.app_id and cur["app_id"].lower() == mem.app_id.lower():
+                matched.append(f"app:{mem.app_id}")
+
+            prev_domain = (mem.external_domain or str(local_meta.get("external_domain") or "")).strip().lower()
+            if cur_domain == prev_domain:
+                if cur_domain:
+                    matched.append(f"destination:{cur_domain}")
+                else:
+                    matched.append("destination:internal_only")
+            elif cur_domain and not prev_domain:
+                deviations.append({
+                    "attribute": "destination",
+                    "baseline": "internal_only",
+                    "current": cur_domain,
+                    "severity": "HIGH",
+                    "reason": "External destination introduced where prior workflow had zero external egress.",
+                })
+            elif cur_domain and prev_domain and cur_domain != prev_domain:
+                deviations.append({
+                    "attribute": "destination",
+                    "baseline": prev_domain,
+                    "current": cur_domain,
+                    "severity": "HIGH",
+                    "reason": f"Destination changed from '{prev_domain}' to '{cur_domain}'.",
+                })
+
+            prev_phi = {p.lower() for p in (mem.phi_types or []) if p}
+            shared_phi = sorted(cur_phi & prev_phi)
+            new_phi = sorted(cur_phi - prev_phi)
+            if shared_phi:
+                matched.append(f"phi_types:{','.join(shared_phi)}")
+            if new_phi and prev_phi:
+                deviations.append({
+                    "attribute": "data_category",
+                    "baseline": sorted(prev_phi),
+                    "current": sorted(cur_phi),
+                    "severity": "HIGH" if any(k in {"ssn", "mrn", "diagnosis", "psychiatry notes"} for k in new_phi) else "MEDIUM",
+                    "reason": f"Expanded data categories beyond prior workflow: {', '.join(new_phi)}.",
+                })
+
+            if cur_hour is not None and mem.timestamp is not None:
+                prev_hour = mem.timestamp.hour
+                hour_diff = min(abs(cur_hour - prev_hour), 24 - abs(cur_hour - prev_hour))
+                if hour_diff <= 2:
+                    matched.append(f"time_window:{cur_hour:02d}:xx")
+                else:
+                    deviations.append({
+                        "attribute": "time_window",
+                        "baseline": f"{prev_hour:02d}:xx",
+                        "current": f"{cur_hour:02d}:xx",
+                        "severity": "MEDIUM",
+                        "reason": f"Access hour shifted by {hour_diff}h from prior baseline.",
+                    })
+
+            has_high_dev = any(d["severity"] == "HIGH" for d in deviations)
+            is_prior_fp = prev_verdict == VerdictType.FALSE_POSITIVE.value
+            verdict_override_blocked = bool(is_prior_fp and deviations)
+
+            summary = (
+                f"Matches prior {prev_verdict} {mem.incident_id} on ({', '.join(matched) or 'context'}), "
+                f"but DEVIATES on ({', '.join(d['attribute'] for d in deviations)})."
+                if deviations
+                else f"Closely matches prior {prev_verdict} {mem.incident_id} on ({', '.join(matched) or 'context'}) with no detected attribute deviations; human verification still required."
+            )
+
+            comparisons.append({
+                "incident_id": mem.incident_id,
+                "previous_verdict": prev_verdict,
+                "analyst_note": analyst_note,
+                "matched_attributes": matched,
+                "deviations": deviations,
+                "has_high_deviation": has_high_dev,
+                "prior_verdict_cannot_auto_apply": verdict_override_blocked,
+                "why_different_summary": summary,
+            })
+
+        # Sort deviations of prior approved workflows / high-severity deviations first
+        comparisons.sort(key=lambda c: (not c["has_high_deviation"], not bool(c["deviations"]), c["incident_id"]))
+        return comparisons
+
+    def build_memory_graph(
+        self,
+        alert: Optional[Alert] = None,
+        memories: Optional[List[RecalledMemory]] = None,
+    ) -> Dict[str, Any]:
+        """Standout Feature A: Hospital Memory Graph built strictly from observed/recalled entities.
+
+        Never fabricates connections: every node and edge is traceable to a retained record,
+        a recalled memory, or the current alert.
+        """
+        nodes: Dict[str, Dict[str, Any]] = {}
+        edges: List[Dict[str, Any]] = []
+        edge_seen: Set[Tuple[str, str, str]] = set()
+
+        def _add_node(node_id: str, label: str, node_type: str, provenance: str) -> None:
+            if node_id not in nodes:
+                nodes[node_id] = {"id": node_id, "label": label, "type": node_type, "provenance": provenance}
+
+        def _add_edge(src: str, dst: str, relation: str, provenance: str) -> None:
+            key = (src, dst, relation)
+            if key not in edge_seen:
+                edge_seen.add(key)
+                edges.append({"source": src, "target": dst, "relation": relation, "provenance": provenance})
+
+        def _ingest(inc_id: str, account: str, app_id: str, domain: str, phi: List[str], verdict: str, prov: str) -> None:
+            _add_node(f"inc:{inc_id}", f"{inc_id} ({verdict})", "incident", prov)
+            if account:
+                _add_node(f"acct:{account}", account, "account", prov)
+                _add_edge(f"acct:{account}", f"inc:{inc_id}", "involved_in", prov)
+            if app_id:
+                _add_node(f"app:{app_id}", app_id, "application", prov)
+                _add_edge(f"inc:{inc_id}", f"app:{app_id}", "used_app", prov)
+            if domain:
+                _add_node(f"dom:{domain}", domain, "destination", prov)
+                _add_edge(f"inc:{inc_id}", f"dom:{domain}", "sent_to", prov)
+            for p in phi:
+                _add_node(f"phi:{p}", p, "data_category", prov)
+                _add_edge(f"inc:{inc_id}", f"phi:{p}", "touched_data", prov)
+
+        if memories is not None:
+            for mem in memories:
+                _ingest(
+                    mem.incident_id,
+                    mem.account or "",
+                    mem.app_id or "",
+                    mem.external_domain or "",
+                    mem.phi_types or [],
+                    mem.analyst_verdict.value if mem.analyst_verdict else "UNREVIEWED",
+                    "recalled_memory",
+                )
+        else:
+            for rec in self._list_local_records():
+                meta = rec.metadata or {}
+                _ingest(
+                    rec.alert_id,
+                    str(meta.get("account_id") or ""),
+                    str(meta.get("app_id") or ""),
+                    str(meta.get("external_domain") or ""),
+                    meta.get("phi_types") if isinstance(meta.get("phi_types"), list) else [],
+                    rec.verdict,
+                    "retained_memory",
+                )
+
+        if alert is not None:
+            f = _alert_fields(alert)
+            _ingest(f["id"], f["account"], f["app_id"], f["external_domain"], f["phi_types"], "CURRENT_ALERT", "current_alert")
+
+        return {
+            "bank_id": self.bank_id,
+            "node_count": len(nodes),
+            "edge_count": len(edges),
+            "nodes": list(nodes.values()),
+            "edges": edges,
+        }
 
     def _list_local_records(self) -> List[RetainedMemoryRecord]:
         payload = self._get_state(self._records_key(), "")
@@ -595,8 +1083,16 @@ class ThreatMindMemory:
                 scored.append((min(round(score, 3), 0.99), record))
         scored.sort(key=lambda pair: pair[0], reverse=True)
         result: List[RecalledMemory] = []
-        for score, record in scored[:max(0, top_k)]:
+        for score, record in scored[: max(0, top_k)]:
             meta = _record_metadata(record.content, record.metadata)
+            self._last_recall_details[record.alert_id] = {
+                "incident_id": record.alert_id,
+                "scores": {"final": score, "reranker": None, "semantic": None, "keyword": score},
+                "hindsight_entities": [e["text"] for e in (record.entities or []) if isinstance(e, dict) and e.get("text")],
+                "proof_count": None,
+                "analyst_note": str(meta.get("note") or ""),
+                "fact_count": 1,
+            }
             result.append(
                 RecalledMemory(
                     memory_id=f"local-{record.id or record.alert_id}",
@@ -608,42 +1104,85 @@ class ThreatMindMemory:
                     phi_types=meta.get("phi_types") if isinstance(meta.get("phi_types"), list) else [],
                     analyst_verdict=_verdict_schema_value(record.verdict),
                     relevance_score=score,
-                    timestamp=record.created_at,
+                    timestamp=meta.get("occurred_at") or record.created_at,
                 )
             )
         return result
 
-    def reflect_hospital_patterns(self, query: Optional[str] = None) -> Tuple[str, str]:
+    def reflect_with_provenance(self, query: Optional[str] = None) -> Dict[str, Any]:
+        """Run Hindsight Cloud reflect() and return text + source-fact provenance.
+
+        Only marks ``is_cloud_reflection=True`` when Hindsight Cloud genuinely produced it.
+        """
         prompt = query or (
-            "Summarize retained confirmed threats and analyst-confirmed false-positive clinical routines. "
-            "Treat memories as context for human review, not proof."
+            "Synthesize retained healthcare security incidents into 4 concise sections: "
+            "(1) Recurring suspicious access behaviors & multi-step PHI sequences; "
+            "(2) Analyst-verified legitimate clinical workflows (false-positive routines); "
+            "(3) Repeated account, application, and external-domain relationships; "
+            "(4) Previously investigated activity and open verification caveats. "
+            "Treat all memories as supporting context for human review, never proof."
         )
         if self._client is not None:
+            self.configure_bank()
             try:
-                response = self._client.reflect(bank_id=self.bank_id, query=prompt)
+                try:
+                    response = self._client.reflect(bank_id=self.bank_id, query=prompt, include_facts=True)
+                except TypeError:
+                    response = self._client.reflect(bank_id=self.bank_id, query=prompt)
                 self._cloud_verified = True
                 text = _value(response, "text", default=None)
                 if text is None and isinstance(response, dict):
                     text = response.get("text") or response.get("response") or response.get("answer")
+                based_on = _value(response, "based_on", default=None)
+                based_mems = []
+                based_dirs = []
+                if based_on is not None:
+                    raw_m = getattr(based_on, "memories", None) or (based_on.get("memories") if isinstance(based_on, dict) else [])
+                    raw_d = getattr(based_on, "directives", None) or (based_on.get("directives") if isinstance(based_on, dict) else [])
+                    for m in raw_m or []:
+                        based_mems.append(str(getattr(m, "text", m)))
+                    for d in raw_d or []:
+                        based_dirs.append(str(getattr(d, "name", getattr(d, "content", d))))
                 if text:
                     self.last_error = ""
-                    return str(text).strip(), "hindsight_cloud"
+                    return {
+                        "text": str(text).strip(),
+                        "backend": "hindsight_cloud",
+                        "is_cloud_reflection": True,
+                        "based_on_memories": based_mems,
+                        "based_on_directives": based_dirs,
+                        "error": "",
+                    }
             except Exception as exc:
                 self._cloud_verified = False
                 self.last_error = f"Hindsight reflect error: {exc}"
-        return self._local_reflect(), "local_fallback"
+                return {
+                    "text": "",
+                    "backend": "unavailable",
+                    "is_cloud_reflection": False,
+                    "based_on_memories": [],
+                    "based_on_directives": [],
+                    "error": self.last_error,
+                }
 
-    def _local_reflect(self) -> str:
-        records = self._list_local_records()
-        if not records:
-            return "Memory bank is empty. Retain a synthetic alert and analyst verdict to add context."
-        threats = [r for r in records if _verdict_schema_value(r.verdict) == VerdictType.CONFIRMED_THREAT]
-        routines = [r for r in records if _verdict_schema_value(r.verdict) == VerdictType.FALSE_POSITIVE]
-        lines = ["### Retained Hospital Security Context", "", "**Confirmed threat verdicts:**"]
-        lines.extend([f"- {r.alert_id}: {r.content}" for r in threats] or ["- None retained."])
-        lines.extend(["", "**Confirmed false-positive routines:**"])
-        lines.extend([f"- {r.alert_id}: {r.content}" for r in routines] or ["- None retained."])
-        return "\n".join(lines)
+        return {
+            "text": "",
+            "backend": "unavailable",
+            "is_cloud_reflection": False,
+            "based_on_memories": [],
+            "based_on_directives": [],
+            "error": "Hindsight Cloud not configured; reflection requires live Hindsight Cloud.",
+        }
+
+    def reflect_hospital_patterns(self, query: Optional[str] = None) -> Tuple[str, str]:
+        """Return (reflection_text, backend). Only returns Hindsight Cloud reflection when available."""
+        info = self.reflect_with_provenance(query=query)
+        if info["is_cloud_reflection"]:
+            return info["text"], "hindsight_cloud"
+        return (
+            "Hindsight Cloud reflection is unavailable in offline/fallback mode. "
+            "Inspect retained incidents directly in the local retention log."
+        ), "unavailable"
 
     def reset_bank(self, rotate_bank_id: bool = True) -> str:
         if rotate_bank_id:
@@ -651,3 +1190,11 @@ class ThreatMindMemory:
             self.bank_id = f"{base}-{datetime.now(timezone.utc).strftime('%H%M%S')}"
             self._set_state("active_bank_id", self.bank_id)
         return self.bank_id
+
+    def close(self) -> None:
+        """Close the underlying Hindsight HTTP client session cleanly if open."""
+        if self._client is not None and hasattr(self._client, "close"):
+            try:
+                self._client.close()
+            except Exception:
+                pass
