@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-12-17T10:03:58.571738+00:00",
+  "live_apis_used": false,
+  "seed_count": 5,
+  "stateless": {
+    "mode": "stateless",
+    "total_evaluated": 13,
+    "threat_count": 10,
+    "benign_count": 3,
+    "true_positives": 9,
+    "false_positives": 2,
+    "true_negatives": 1,
+    "false_negatives": 1,
+    "threat_detection_rate": 0.9,
+    "fp_suppression_rate": 0.3333,
+    "precision": 0.8182,
+    "recall": 0.9,
+    "f1_score": 0.8571,
+    "avg_threat_risk_score": 85.9,
+    "avg_benign_risk_score": 72.0
+  },
+  "hindsight": {
+    "mode": "hindsight_5",
+    "total_evaluated": 13,
+    "threat_count": 10,
+    "benign_count": 3,
+    "true_positives": 10,
+    "false_positives": 3,
+    "true_negatives": 0,
+    "false_negatives": 0,
+    "threat_detection_rate": 1.0,
+    "fp_suppression_rate": 0.0,
+    "precision": 0.7692,
+    "recall": 1.0,
+    "f1_score": 0.8696,
+    "avg_threat_risk_score": 92.5,
+    "avg_benign_risk_score": 82.0
+  },
+  "learning_curve": [
+    {
+      "retained_memories": 0,
+      "threat_detection_rate": 0.9,
+      "fp_suppression_rate": 0.3333,
+      "f1_score": 0.8571,
+      "avg_threat_risk_score": 85.9,
+      "avg_benign_risk_score": 72.0
+    },
+    {
+      "retained_memories": 1,
+      "threat_detection_rate": 1.0,
+      "fp_suppression_rate": 0.3333,
+      "f1_score": 0.9091,
+      "avg_threat_risk_score": 92.5,
+      "avg_benign_risk_score": 72.7
+    },
+    {
+      "retained_memories": 2,
+      "threat_detection_rate": 1.0,
+      "fp_suppression_rate": 0.0,
+      "f1_score": 0.8696,
+      "avg_threat_risk_score": 92.5,
+      "avg_benign_risk_score": 82.0
+    },
+    {
+      "retained_memories": 3,
+      "threat_detection_rate": 1.0,
+      "fp_suppression_rate": 0.0,
+      "f1_score": 0.8696,
+      "avg_threat_risk_score": 92.5,
+      "avg_benign_risk_score": 82.0
+    },
+    {
+      "retained_memories": 4,
+      "threat_detection_rate": 1.0,
+      "fp_suppression_rate": 0.0,
+      "f1_score": 0.8696,
+      "avg_threat_risk_score": 92.5,
+      "avg_benign_risk_score": 82.0
+    },
+    {
+      "retained_memories": 5,
+      "threat_detection_rate": 1.0,
+      "fp_suppression_rate": 0.0,
+      "f1_score": 0.8696,
+      "avg_threat_risk_score": 92.5,
+      "avg_benign_risk_score": 82.0
+    }
+  ]
+}

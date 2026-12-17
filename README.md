@@ -125,7 +125,8 @@ ThreatMind-Health/
 ├── service.py             # Backend orchestration facade
 ├── eval.py                # Reproducible Stateless vs. Hindsight benchmark script
 ├── data/
-│   └── incidents.json     # 18 curated hospital alerts across 4 surfaces + routines
+│   ├── incidents.json     # 500 synthetic alerts across 4 surfaces + routines
+│   └── generate_incidents.py # deterministic dataset generator
 ├── ui/
 │   ├── workbench.py       # Tab 1: Side-by-side comparison & verdict retention
 │   ├── memory_view.py     # Tab 2: Hindsight recall / reflect inspector
@@ -156,3 +157,7 @@ ThreatMind-Health/
 | Member 4 | SWE — Investigation Workbench UI | _Link TBD_ | _Link TBD_ |
 | Member 5 | SWE — Memory Inspector & Timeline UI | _Link TBD_ | _Link TBD_ |
 | Member 6 | SWE — Architecture, Docs & Release | _Link TBD_ | _Link TBD_ |
+
+## Synthetic dataset and API setup
+
+The repo includes a deterministic generator for 500 synthetic alerts and instructions for regenerating the data, understanding its public-source grounding and privacy limits, and adding Groq/Hindsight keys locally. See [Synthetic Dataset and API Setup](docs/SYNTHETIC_DATA_AND_API_SETUP.md).

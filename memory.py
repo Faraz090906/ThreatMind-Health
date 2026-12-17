@@ -66,21 +66,22 @@ class ThreatMindMemory:
 
     def __init__(
         self,
-        storage: ThreatMindStorage,
+        storage: Optional[ThreatMindStorage] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         bank_id: Optional[str] = None,
     ) -> None:
         self.storage = storage
+        self._in_memory_records: List[RetainedMemoryRecord] = []
         self.api_key = api_key if api_key is not None else os.getenv("HINDSIGHT_API_KEY", "")
         self.base_url = (
             base_url
             or os.getenv("HINDSIGHT_BASE_URL", "https://api.hindsight.vectorize.io")
         ).rstrip("/")
         default_bank = bank_id or os.getenv("HINDSIGHT_BANK_ID", "threatmind-health-soc-v1")
-        saved_bank = self.storage.get_state("active_bank_id")
+        saved_bank = self.storage.get_state("active_bank_id") if self.storage else ""
         self.bank_id = saved_bank or default_bank
-        if not saved_bank:
+        if self.storage and not saved_bank:
             self.storage.set_state("active_bank_id", self.bank_id)
 
         self.last_error: str = ""
@@ -91,6 +92,18 @@ class ThreatMindMemory:
             except Exception as exc:  # pragma: no cover
                 self.last_error = f"Hindsight client init failed: {exc}"
                 self._client = None
+
+    def _get_retained_records(self) -> List[RetainedMemoryRecord]:
+        if self.storage is not None:
+            return self.storage.list_retained_memories(self.bank_id)
+        return [r for r in self._in_memory_records if r.bank_id == self.bank_id]
+
+    def _save_retained_record(self, record: RetainedMemoryRecord) -> int:
+        if self.storage is not None:
+            return self.storage.save_retained_memory(record)
+        record.id = len(self._in_memory_records) + 1
+        self._in_memory_records.insert(0, record)
+        return record.id
 
     @property
     def is_live_hindsight(self) -> bool:
@@ -106,7 +119,7 @@ class ThreatMindMemory:
             "live_hindsight": self.is_live_hindsight,
             "base_url": self.base_url,
             "bank_id": self.bank_id,
-            "retained_count": len(self.storage.list_retained_memories(self.bank_id)),
+            "retained_count": len(self._get_retained_records()),
             "last_error": self.last_error,
         }
 
@@ -201,6 +214,7 @@ class ThreatMindMemory:
                     context=context,
                     timestamp=alert.timestamp,
                     metadata={k: str(v) for k, v in metadata.items() if v},
+                    tags=[alert.surface.value, verdict.value],
                 )
                 backend_used = "hindsight_cloud"
                 self.last_error = ""
@@ -224,7 +238,7 @@ class ThreatMindMemory:
             metadata=metadata,
             backend=backend_used,
         )
-        record.id = self.storage.save_retained_memory(record)
+        record.id = self._save_retained_record(record)
         return retained_ok, backend_used, record
 
     def build_recall_query(self, alert: SecurityAlert) -> str:
@@ -256,7 +270,11 @@ class ThreatMindMemory:
         """Run a direct Hindsight recall query (also used in Tab 2 Memory Inspector)."""
         if self._client is not None:
             try:
-                raw_resp = self._client.recall(bank_id=self.bank_id, query=query)
+                raw_resp = self._client.recall(
+                    bank_id=self.bank_id,
+                    query=query,
+                    include_entities=True,
+                )
                 items = getattr(raw_resp, "results", None)
                 if items is None and isinstance(raw_resp, dict):
                     items = raw_resp.get("results", [])
@@ -288,7 +306,7 @@ class ThreatMindMemory:
                 if memories:
                     return memories, "hindsight_cloud"
                 # If cloud bank is genuinely empty, return empty with cloud backend
-                if not self.storage.list_retained_memories(self.bank_id):
+                if not self._get_retained_records():
                     return [], "hindsight_cloud"
                 # Otherwise fall through to local mirror if async extraction is still indexing
                 return self._local_recall(query=query, alert=alert, top_k=top_k), "hindsight_cloud_mirror"
@@ -303,7 +321,7 @@ class ThreatMindMemory:
         alert: Optional[SecurityAlert] = None,
         top_k: int = 6,
     ) -> List[RecalledMemory]:
-        records = self.storage.list_retained_memories(self.bank_id)
+        records = self._get_retained_records()
         if not records:
             return []
 
@@ -375,7 +393,7 @@ class ThreatMindMemory:
         return self._local_reflect(), "local_fallback"
 
     def _local_reflect(self) -> str:
-        records = self.storage.list_retained_memories(self.bank_id)
+        records = self._get_retained_records()
         if not records:
             return (
                 "Memory bank is currently empty. Seed demo incidents or submit analyst verdicts "
@@ -424,6 +442,36 @@ class ThreatMindMemory:
             base = os.getenv("HINDSIGHT_BANK_ID", "threatmind-health-soc-v1")
             suffix = datetime.now(timezone.utc).strftime("%H%M%S")
             self.bank_id = f"{base}-{suffix}"
-            self.storage.set_state("active_bank_id", self.bank_id)
+            if self.storage is not None:
+                self.storage.set_state("active_bank_id", self.bank_id)
+        self._in_memory_records = [r for r in self._in_memory_records if r.bank_id == self.bank_id]
 
         return self.bank_id
+
+    def reset_and_seed(
+        self,
+        seed_alerts: List[SecurityAlert],
+        analyst_notes: Optional[Dict[str, str]] = None,
+        rotate_bank_id: bool = True,
+    ) -> List[RetainedMemoryRecord]:
+        """Reset memory bank and retain a curated batch of labeled historical incidents."""
+        self.reset_bank(rotate_bank_id=rotate_bank_id)
+        notes = analyst_notes or {}
+        records: List[RetainedMemoryRecord] = []
+        for alert in seed_alerts:
+            verdict = (
+                alert.ground_truth_label
+                if alert.ground_truth_label != Verdict.UNREVIEWED
+                else (
+                    Verdict.CONFIRMED_FALSE_POSITIVE
+                    if alert.demo_role == "seed_fp"
+                    else Verdict.CONFIRMED_THREAT
+                )
+            )
+            _, _, rec = self.retain_incident(
+                alert=alert,
+                verdict=verdict,
+                analyst_note=notes.get(alert.id, ""),
+            )
+            records.append(rec)
+        return records

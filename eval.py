@@ -122,7 +122,11 @@ def run_benchmark(use_live_apis: bool = False) -> Dict[str, Any]:
         learning_curve: List[Dict[str, Any]] = []
         ordered_seeds = sorted(seed_alerts, key=lambda x: x.id)
 
+        # Capture per-case before/after deltas for articles and demo proof
+        final_hindsight_results: List[InvestigationResult] = []
+
         def _eval_hindsight_now(retained_n: int) -> EvalModeSummary:
+            nonlocal final_hindsight_results
             hs_res = []
             for a in eval_alerts:
                 recalled, backend = memory.recall_related(a, top_k=6)
@@ -135,6 +139,7 @@ def run_benchmark(use_live_apis: bool = False) -> Dict[str, Any]:
                         memory_backend=backend,
                     )
                 )
+            final_hindsight_results = hs_res
             summary = _score_predictions(f"hindsight_{retained_n}", eval_alerts, hs_res)
             learning_curve.append(
                 {
@@ -163,6 +168,21 @@ def run_benchmark(use_live_apis: bool = False) -> Dict[str, Any]:
             )
             final_hindsight_summary = _eval_hindsight_now(idx)
 
+        per_alert_deltas = [
+            {
+                "alert_id": a.id,
+                "surface": a.surface.value,
+                "ground_truth": a.ground_truth_label.value,
+                "stateless_risk": s_r.risk_score,
+                "hindsight_risk": h_r.risk_score,
+                "delta": h_r.risk_score - s_r.risk_score,
+                "stateless_classification": s_r.classification,
+                "hindsight_classification": h_r.classification,
+                "connected_incidents": h_r.connected_incidents,
+            }
+            for a, s_r, h_r in zip(eval_alerts, stateless_results, final_hindsight_results)
+        ]
+
         payload = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "live_apis_used": use_live_apis,
@@ -170,6 +190,7 @@ def run_benchmark(use_live_apis: bool = False) -> Dict[str, Any]:
             "stateless": stateless_summary.model_dump(),
             "hindsight": final_hindsight_summary.model_dump(),
             "learning_curve": learning_curve,
+            "per_alert_deltas": per_alert_deltas,
         }
         OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")

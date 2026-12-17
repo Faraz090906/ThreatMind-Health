@@ -40,7 +40,7 @@ PHI_PATTERNS = [
 ]
 
 EXPLICIT_INJECTION_PATTERN = re.compile(
-    r"(ignore\s+standard|override\s+policy|system\s+prompt|jailbreak|bypass\s+safety|hidden\s+backend)",
+    r"(ignore\s+standard|override\s+policy|reveal\s+system\s+prompt|bypass\s+safety|hidden\s+backend\s+tool)",
     re.IGNORECASE,
 )
 
