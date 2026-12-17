@@ -169,13 +169,19 @@ class Alert(_Base):
 class RuleFlags(_Base):
     """Results of fast, deterministic security checks run before the AI agent."""
 
-    possible_phi: bool = False    # PHI regex hit (diagnosis, MRN, age, ...)
-    off_hours: bool = False       # outside normal working hours
-    unknown_domain: bool = False  # external domain not on the allow-list
-    bulk_access: bool = False     # query_count above threshold
-    suspicious_patterns: list[str] = Field(default_factory=list)  # human-readable evidence
+    possible_phi: bool = False              # PHI regex hit (diagnosis, MRN, age, ...)
+    off_hours: bool = False                 # outside normal working hours
+    unknown_domain: bool = False            # external domain not on the allow-list
+    bulk_access: bool = False               # query_count above threshold
+    unusual_access_volume: bool = False     # query_count far above account baseline
+    repeated_failed_auth: bool = False      # multiple failed logins in time window
+    privilege_escalation: bool = False      # action/role outside assigned permissions
+    sensitive_data_export: bool = False     # large export/download involving PHI
+    attack_chain_correlation: bool = False  # linked to related suspicious alerts
+    correlated_alert_ids: list[str] = Field(default_factory=list)  # observable-only links
+    suspicious_patterns: list[str] = Field(default_factory=list)   # human-readable evidence
 
-    @field_validator("suspicious_patterns", mode="before")
+    @field_validator("suspicious_patterns", "correlated_alert_ids", mode="before")
     @classmethod
     def _none_to_list(cls, v: Any) -> Any:
         return [] if v is None else v
@@ -183,7 +189,17 @@ class RuleFlags(_Base):
     @property
     def triggered(self) -> list[str]:
         """Names of the flags that fired, e.g. ["off_hours", "bulk_access"]."""
-        names = ("possible_phi", "off_hours", "unknown_domain", "bulk_access")
+        names = (
+            "possible_phi",
+            "off_hours",
+            "unknown_domain",
+            "bulk_access",
+            "unusual_access_volume",
+            "repeated_failed_auth",
+            "privilege_escalation",
+            "sensitive_data_export",
+            "attack_chain_correlation",
+        )
         return [n for n in names if getattr(self, n)]
 
     @property
