@@ -1,8 +1,8 @@
-"""Reproducible Stateless vs. Hindsight benchmark evaluation for ThreatMind Health.
+"""Evaluate shared-schema investigations on held-out synthetic alerts.
 
-Usage:
-    python eval.py            # Offline fast deterministic benchmark
-    python eval.py --live     # Uses configured Hindsight Cloud + Groq keys
+Uses EvalMetrics from schemas.py and reports sample size, live/offline mode,
+and actual backends honestly. Synthetic datasets are demonstration benchmarks,
+not clinical or production accuracy claims.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import tempfile
-from datetime import datetime, timezone
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -18,199 +18,125 @@ from agent import ThreatMindAgent
 from memory import ThreatMindMemory
 from rules import run_deterministic_checks
 from schemas import (
-    EvalModeSummary,
+    AnalystVerdict,
+    EvalMetrics,
     InvestigationMode,
-    InvestigationResult,
-    SecurityAlert,
-    Verdict,
+    RiskLevel,
+    VerdictType,
 )
-from service import SEED_ANALYST_NOTES
-from storage import ThreatMindStorage
+from storage import Storage
+
+ROOT = Path(__file__).resolve().parent
 
 
-OUTPUT_PATH = Path(__file__).resolve().parent / "data" / "eval_results.json"
-
-
-def _predicted_threat(res: InvestigationResult) -> bool:
-    return res.classification == "likely_threat" or res.risk_score >= 60
-
-
-def _score_predictions(
-    mode: str,
-    alerts: List[SecurityAlert],
-    results: List[InvestigationResult],
-) -> EvalModeSummary:
+def _build_mode_summary(mode: InvestigationMode, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    key = mode.value.lower()
     tp = fp = tn = fn = 0
-    threat_scores: List[int] = []
-    benign_scores: List[int] = []
+    for row in rows:
+        if row["errors"]:
+            continue
+        predicted = row[key] in {RiskLevel.HIGH.value, RiskLevel.CRITICAL.value}
+        threat = row["label"] == "confirmed_threat"
+        tp += int(predicted and threat)
+        fp += int(predicted and not threat)
+        tn += int(not predicted and not threat)
+        fn += int(not predicted and threat)
 
-    for alert, res in zip(alerts, results):
-        is_threat = alert.ground_truth_label == Verdict.CONFIRMED_THREAT
-        pred_threat = _predicted_threat(res)
-        if is_threat:
-            threat_scores.append(res.risk_score)
-            if pred_threat:
-                tp += 1
-            else:
-                fn += 1
-        else:
-            benign_scores.append(res.risk_score)
-            if pred_threat:
-                fp += 1
-            else:
-                tn += 1
-
-    threat_count = tp + fn
-    benign_count = tn + fp
-    recall = tp / threat_count if threat_count else 0.0
-    precision = tp / (tp + fp) if (tp + fp) else 0.0
-    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
-    fp_suppression = tn / benign_count if benign_count else 0.0
-
-    return EvalModeSummary(
+    metrics = EvalMetrics(
         mode=mode,
-        total_evaluated=len(alerts),
-        threat_count=threat_count,
-        benign_count=benign_count,
-        true_positives=tp,
-        false_positives=fp,
-        true_negatives=tn,
-        false_negatives=fn,
-        threat_detection_rate=round(recall, 4),
-        fp_suppression_rate=round(fp_suppression, 4),
-        precision=round(precision, 4),
-        recall=round(recall, 4),
-        f1_score=round(f1, 4),
-        avg_threat_risk_score=round(sum(threat_scores) / max(len(threat_scores), 1), 1),
-        avg_benign_risk_score=round(sum(benign_scores) / max(len(benign_scores), 1), 1),
+        total_alerts=tp + fp + tn + fn,
+        threats_total=tp + fn,
+        threats_detected=tp,
+        false_positives_total=tn + fp,
+        false_positives_flagged=fp,
     )
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = metrics.detection_rate
+    return {
+        **metrics.model_dump(mode="json"),
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "detection_rate": round(metrics.detection_rate, 4),
+        "false_positive_rate": round(metrics.false_positive_rate, 4),
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+    }
 
 
-def run_benchmark(use_live_apis: bool = False) -> Dict[str, Any]:
-    """Run Stateless vs. Hindsight evaluation + incremental learning curve."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        db_file = str(Path(tmpdir) / "eval.db")
-        storage = ThreatMindStorage(db_path=db_file)
-        memory = ThreatMindMemory(
-            storage=storage,
-            api_key=None if use_live_apis else "",
-            bank_id="threatmind-eval-bank",
-        )
-        agent = ThreatMindAgent(api_key=None if use_live_apis else "")
-
-        all_alerts = storage.list_alerts()
-        seed_alerts = [a for a in all_alerts if a.demo_role in {"seed_threat", "seed_fp"}]
-        eval_alerts = [
-            a
-            for a in all_alerts
-            if a.demo_role not in {"seed_threat", "seed_fp"}
-            and a.ground_truth_label in {Verdict.CONFIRMED_THREAT, Verdict.CONFIRMED_FALSE_POSITIVE}
-        ]
-
-        # 1. Stateless baseline across all held-out alerts
-        stateless_results = [
-            agent.investigate(
-                alert=a,
-                rule_hits=run_deterministic_checks(a),
-                mode=InvestigationMode.STATELESS,
+def run_benchmark(use_live_apis: bool = False, limit: int = 30) -> Dict[str, Any]:
+    with tempfile.TemporaryDirectory() as tmp:
+        with Storage(Path(tmp) / "eval.db") as storage:
+            storage.seed_from_json(ROOT / "data/incidents.json")
+            memory = ThreatMindMemory(
+                storage,
+                api_key=None if use_live_apis else "",
+                bank_id="threatmind-eval-" + uuid.uuid4().hex[:12],
             )
-            for a in eval_alerts
-        ]
-        stateless_summary = _score_predictions("stateless", eval_alerts, stateless_results)
+            agent = ThreatMindAgent(api_key=None if use_live_apis else "")
+            alerts = storage.list_alerts()
+            seeds = [a for a in alerts if a.metadata.get("demo_role") in {"seed_threat", "seed_fp"}]
+            held = [
+                a
+                for a in alerts
+                if a.metadata.get("demo_role") not in {"seed_threat", "seed_fp"}
+                and a.metadata.get("expected_label") in {"confirmed_threat", "confirmed_false_positive"}
+            ]
+            held = sorted(held, key=lambda a: a.alert_id)[: max(1, limit)]
 
-        # 2. Incremental learning curve (0 -> 1 -> 2 -> 3 -> 4 -> 5 retained seed memories)
-        learning_curve: List[Dict[str, Any]] = []
-        ordered_seeds = sorted(seed_alerts, key=lambda x: x.id)
-
-        # Capture per-case before/after deltas for articles and demo proof
-        final_hindsight_results: List[InvestigationResult] = []
-
-        def _eval_hindsight_now(retained_n: int) -> EvalModeSummary:
-            nonlocal final_hindsight_results
-            hs_res = []
-            for a in eval_alerts:
-                recalled, backend = memory.recall_related(a, top_k=6)
-                hs_res.append(
-                    agent.investigate(
-                        alert=a,
-                        rule_hits=run_deterministic_checks(a),
-                        mode=InvestigationMode.HINDSIGHT,
-                        recalled_memories=recalled,
-                        memory_backend=backend,
-                    )
+            retain_backends: List[str] = []
+            for a in seeds:
+                v = (
+                    VerdictType.CONFIRMED_THREAT
+                    if a.metadata["demo_role"] == "seed_threat"
+                    else VerdictType.FALSE_POSITIVE
                 )
-            final_hindsight_results = hs_res
-            summary = _score_predictions(f"hindsight_{retained_n}", eval_alerts, hs_res)
-            learning_curve.append(
-                {
-                    "retained_memories": retained_n,
-                    "threat_detection_rate": summary.threat_detection_rate,
-                    "fp_suppression_rate": summary.fp_suppression_rate,
-                    "f1_score": summary.f1_score,
-                    "avg_threat_risk_score": summary.avg_threat_risk_score,
-                    "avg_benign_risk_score": summary.avg_benign_risk_score,
-                }
-            )
-            return summary
+                rec = memory.retain_incident(
+                    a,
+                    AnalystVerdict(alert_id=a.alert_id, verdict=v, note="Curated synthetic seed"),
+                )
+                if rec.backend not in retain_backends:
+                    retain_backends.append(rec.backend)
 
-        _eval_hindsight_now(0)
-        final_hindsight_summary = stateless_summary
-        for idx, seed_alert in enumerate(ordered_seeds, start=1):
-            verdict = (
-                Verdict.CONFIRMED_THREAT
-                if seed_alert.demo_role == "seed_threat"
-                else Verdict.CONFIRMED_FALSE_POSITIVE
-            )
-            memory.retain_incident(
-                alert=seed_alert,
-                verdict=verdict,
-                analyst_note=SEED_ANALYST_NOTES.get(seed_alert.id, ""),
-            )
-            final_hindsight_summary = _eval_hindsight_now(idx)
+            rows: List[Dict[str, Any]] = []
+            recall_backends: List[str] = []
+            for a in held:
+                flags = run_deterministic_checks(a)
+                recalled, backend = memory.recall_related(a)
+                if backend not in recall_backends:
+                    recall_backends.append(backend)
+                baseline = agent.investigate_stateless(a, flags)
+                assisted = agent.investigate_with_hindsight(a, flags, recalled)
+                rows.append(
+                    {
+                        "alert_id": a.alert_id,
+                        "label": a.metadata["expected_label"],
+                        "backend": backend,
+                        "recalled_ids": [m.incident_id for m in recalled],
+                        "stateless": baseline.risk_level.value,
+                        "hindsight": assisted.risk_level.value,
+                        "errors": [r.error for r in (baseline, assisted) if r.error],
+                    }
+                )
 
-        per_alert_deltas = [
-            {
-                "alert_id": a.id,
-                "surface": a.surface.value,
-                "ground_truth": a.ground_truth_label.value,
-                "stateless_risk": s_r.risk_score,
-                "hindsight_risk": h_r.risk_score,
-                "delta": h_r.risk_score - s_r.risk_score,
-                "stateless_classification": s_r.classification,
-                "hindsight_classification": h_r.classification,
-                "connected_incidents": h_r.connected_incidents,
+            return {
+                "sample_size": len(rows),
+                "seed_count": len(seeds),
+                "live_requested": use_live_apis,
+                "groq_configured": agent.status_summary()["configured"],
+                "retain_backends": retain_backends,
+                "recall_backends": recall_backends,
+                "note": "Synthetic benchmark only; does not establish clinical or real-world accuracy.",
+                "stateless": _build_mode_summary(InvestigationMode.STATELESS, rows),
+                "hindsight": _build_mode_summary(InvestigationMode.HINDSIGHT, rows),
+                "cases": rows,
             }
-            for a, s_r, h_r in zip(eval_alerts, stateless_results, final_hindsight_results)
-        ]
-
-        payload = {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-            "live_apis_used": use_live_apis,
-            "seed_count": len(ordered_seeds),
-            "stateless": stateless_summary.model_dump(),
-            "hindsight": final_hindsight_summary.model_dump(),
-            "learning_curve": learning_curve,
-            "per_alert_deltas": per_alert_deltas,
-        }
-        OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        return payload
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark Stateless vs. Hindsight on ThreatMind Health.")
-    parser.add_argument("--live", action="store_true", help="Use live Hindsight Cloud + Groq keys from .env")
-    args = parser.parse_args()
-
-    result = run_benchmark(use_live_apis=args.live)
-    s = result["stateless"]
-    h = result["hindsight"]
-    print("\n=== ThreatMind Health Evaluation (Held-Out Alerts) ===")
-    print(f"Alerts Evaluated      : {s['total_evaluated']} ({s['threat_count']} threats, {s['benign_count']} benign routines)")
-    print(f"Stateless Detection   : {s['threat_detection_rate']*100:.1f}% | FP Suppression: {s['fp_suppression_rate']*100:.1f}% | F1: {s['f1_score']:.3f}")
-    print(f"Hindsight Detection   : {h['threat_detection_rate']*100:.1f}% | FP Suppression: {h['fp_suppression_rate']*100:.1f}% | F1: {h['f1_score']:.3f}")
-    print(f"Saved detailed report : {OUTPUT_PATH}\n")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Evaluate Stateless vs. Hindsight on synthetic alerts.")
+    parser.add_argument("--live", action="store_true", help="Use configured Groq and Hindsight Cloud keys")
+    parser.add_argument("--limit", type=int, default=30, help="Max held-out alerts to evaluate (default: 30)")
+    args = parser.parse_args()
+    print(json.dumps(run_benchmark(args.live, max(1, args.limit)), indent=2))

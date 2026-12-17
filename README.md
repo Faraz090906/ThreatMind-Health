@@ -161,3 +161,7 @@ ThreatMind-Health/
 ## Synthetic dataset and API setup
 
 The repo includes a deterministic generator for 500 synthetic alerts and instructions for regenerating the data, understanding its public-source grounding and privacy limits, and adding Groq/Hindsight keys locally. See [Synthetic Dataset and API Setup](docs/SYNTHETIC_DATA_AND_API_SETUP.md).
+
+## Shared schema migration
+
+The app now uses `Alert`, `RuleFlags`, `InvestigationReport` and `Storage` from the shared schema and storage modules. The 500 records in `data/incidents.json` use this format. The app defaults to `data/threatmind_v2.db` to preserve the older database. Run `python eval.py --limit 30` for a local comparison. Add `--live` to request Groq and Hindsight, which may incur API usage. Live connections require local keys in `.env`.
