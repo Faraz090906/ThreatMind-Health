@@ -2,10 +2,11 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from backend.schemas import Alert
 
 
 def render_timeline_and_metrics(service):
-    alerts = service.list_alerts()
+    alerts = [Alert.model_validate(a) if isinstance(a, dict) else a for a in service.list_alerts()]
     chains = sorted({a.attack_chain_id for a in alerts if a.attack_chain_id})
     selected = st.selectbox("Scenario", ["Curated scenarios"] + chains + ["All alerts"])
     rows = []
