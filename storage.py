@@ -1,325 +1,496 @@
-"""SQLite persistence layer for alerts, investigations, verdicts, and memory logs."""
+"""
+storage.py — SQLite persistence layer for ThreatMind Health.
+
+Stores and loads Pydantic models from schemas.py in a local SQLite database:
+    - alerts                : incoming alert queue + status (PENDING / INVESTIGATED / RESOLVED)
+    - reports               : STATELESS and HINDSIGHT InvestigationReport per alert
+    - investigation_context : RuleFlags, RecalledMemory list, and reflection per alert
+    - verdicts              : human AnalystVerdict per alert
+    - demo_state            : key/value metadata (last seed time, demo flags)
+
+Design:
+    - Uses Python's built-in sqlite3 (no extra packages needed).
+    - Stores each Pydantic model as validated JSON in a `payload` column, plus
+      indexed columns (surface, timestamp, status, mode, verdict) for fast filtering.
+    - Thread-safe via a lock + `check_same_thread=False` so Streamlit reruns never crash.
+"""
 
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
+import threading
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 from schemas import (
-    AnalystFeedback,
+    Alert,
+    AlertStatus,
+    AnalystVerdict,
+    DualInvestigationResult,
     InvestigationMode,
-    InvestigationResult,
-    RetainedMemoryRecord,
-    SecurityAlert,
-    Verdict,
+    InvestigationReport,
+    RecalledMemory,
+    RuleFlags,
+    Surface,
+    utc_now,
 )
 
+DEFAULT_DB_PATH = Path("data/threatmind.db")
 
-class ThreatMindStorage:
-    """Manages local SQLite state for ThreatMind Health."""
+_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS alerts (
+    alert_id        TEXT PRIMARY KEY,
+    surface         TEXT NOT NULL,
+    timestamp       TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'PENDING',
+    attack_chain_id TEXT,
+    payload         TEXT NOT NULL,
+    created_at      TEXT NOT NULL
+);
 
-    def __init__(
-        self,
-        db_path: Optional[str] = None,
-        incidents_path: Optional[str] = None,
-    ) -> None:
-        base_dir = Path(__file__).resolve().parent
-        resolved_db = db_path or os.getenv("THREATMIND_DB_PATH", "data/threatmind.db")
-        self.db_path = Path(resolved_db)
-        if not self.db_path.is_absolute():
-            self.db_path = base_dir / self.db_path
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+CREATE INDEX IF NOT EXISTS idx_alerts_surface ON alerts(surface);
+CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status);
+CREATE INDEX IF NOT EXISTS idx_alerts_timestamp ON alerts(timestamp);
 
-        self.incidents_path = (
-            Path(incidents_path)
-            if incidents_path
-            else base_dir / "data" / "incidents.json"
-        )
+CREATE TABLE IF NOT EXISTS reports (
+    alert_id    TEXT NOT NULL,
+    mode        TEXT NOT NULL,
+    risk_level  TEXT NOT NULL,
+    confidence  REAL NOT NULL,
+    payload     TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    PRIMARY KEY (alert_id, mode),
+    FOREIGN KEY (alert_id) REFERENCES alerts(alert_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS investigation_context (
+    alert_id               TEXT PRIMARY KEY,
+    rule_flags_json        TEXT NOT NULL,
+    recalled_memories_json TEXT NOT NULL,
+    reflection             TEXT NOT NULL DEFAULT '',
+    updated_at             TEXT NOT NULL,
+    FOREIGN KEY (alert_id) REFERENCES alerts(alert_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS verdicts (
+    alert_id    TEXT PRIMARY KEY,
+    verdict     TEXT NOT NULL,
+    note        TEXT,
+    analyst_id  TEXT,
+    timestamp   TEXT NOT NULL,
+    payload     TEXT NOT NULL,
+    FOREIGN KEY (alert_id) REFERENCES alerts(alert_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS demo_state (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
+
+def _norm_enum_value(value: Optional[str | Surface | AlertStatus | InvestigationMode]) -> Optional[str]:
+    """Turn an Enum or messy string ('ehr_db') into its uppercase DB value ('EHR_DB')."""
+    if value is None:
+        return None
+    if hasattr(value, "value"):
+        return str(value.value)
+    return str(value).strip().upper().replace(" ", "_").replace("-", "_")
+
+
+class Storage:
+    """SQLite backend for alerts, investigation reports, analyst verdicts, and demo state."""
+
+    def __init__(self, db_path: str | Path = DEFAULT_DB_PATH) -> None:
+        self.db_path = str(db_path)
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON;")
         self._init_db()
-        self.ensure_default_alerts_loaded()
-
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
 
     def _init_db(self) -> None:
-        with self._connect() as conn:
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS alerts (
-                    id TEXT PRIMARY KEY,
-                    timestamp TEXT NOT NULL,
-                    surface TEXT NOT NULL,
-                    is_custom INTEGER NOT NULL DEFAULT 0,
-                    payload_json TEXT NOT NULL
-                );
+        with self._lock, self._conn:
+            self._conn.executescript(_SCHEMA_SQL)
 
-                CREATE TABLE IF NOT EXISTS investigations (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    alert_id TEXT NOT NULL,
-                    mode TEXT NOT NULL,
-                    risk_score INTEGER NOT NULL,
-                    severity TEXT NOT NULL,
-                    classification TEXT NOT NULL,
-                    payload_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
 
-                CREATE TABLE IF NOT EXISTS verdicts (
-                    alert_id TEXT PRIMARY KEY,
-                    verdict TEXT NOT NULL,
-                    analyst_note TEXT NOT NULL,
-                    reviewed_by TEXT NOT NULL,
-                    reviewed_at TEXT NOT NULL,
-                    retained_in_hindsight INTEGER NOT NULL DEFAULT 0,
-                    memory_backend TEXT NOT NULL DEFAULT 'none'
-                );
+    def __enter__(self) -> "Storage":
+        return self
 
-                CREATE TABLE IF NOT EXISTS retained_memories (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    alert_id TEXT NOT NULL,
-                    bank_id TEXT NOT NULL,
-                    verdict TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    context TEXT NOT NULL,
-                    metadata_json TEXT NOT NULL,
-                    backend TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
+    def __exit__(self, *_: object) -> None:
+        self.close()
 
-                CREATE TABLE IF NOT EXISTS app_state (
-                    key TEXT PRIMARY KEY,
-                    value TEXT NOT NULL
-                );
-                """
-            )
-
-    def ensure_default_alerts_loaded(self) -> None:
-        """Seed alerts table from data/incidents.json if alerts are missing."""
-        if not self.incidents_path.exists():
-            return
-        raw_items = json.loads(self.incidents_path.read_text(encoding="utf-8"))
-        with self._connect() as conn:
-            for item in raw_items:
-                alert = SecurityAlert.model_validate(item)
-                conn.execute(
+    # ─────────────────────────────────────────────────────────
+    # Alerts
+    # ─────────────────────────────────────────────────────────
+    def save_alert(self, alert: Alert, status: Optional[AlertStatus] = None) -> None:
+        """Insert a new alert or update an existing one. Preserves status if not provided."""
+        now = utc_now().isoformat()
+        initial_status = (status or AlertStatus.PENDING).value
+        with self._lock, self._conn:
+            if status is None:
+                self._conn.execute(
                     """
-                    INSERT OR IGNORE INTO alerts (id, timestamp, surface, is_custom, payload_json)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO alerts (alert_id, surface, timestamp, status, attack_chain_id, payload, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(alert_id) DO UPDATE SET
+                        surface = excluded.surface,
+                        timestamp = excluded.timestamp,
+                        attack_chain_id = excluded.attack_chain_id,
+                        payload = excluded.payload
                     """,
                     (
-                        alert.id,
-                        alert.timestamp,
+                        alert.alert_id,
                         alert.surface.value,
-                        int(alert.is_custom),
+                        alert.timestamp.isoformat(),
+                        initial_status,
+                        alert.attack_chain_id,
                         alert.model_dump_json(),
+                        now,
+                    ),
+                )
+            else:
+                self._conn.execute(
+                    """
+                    INSERT INTO alerts (alert_id, surface, timestamp, status, attack_chain_id, payload, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(alert_id) DO UPDATE SET
+                        surface = excluded.surface,
+                        timestamp = excluded.timestamp,
+                        status = excluded.status,
+                        attack_chain_id = excluded.attack_chain_id,
+                        payload = excluded.payload
+                    """,
+                    (
+                        alert.alert_id,
+                        alert.surface.value,
+                        alert.timestamp.isoformat(),
+                        status.value,
+                        alert.attack_chain_id,
+                        alert.model_dump_json(),
+                        now,
                     ),
                 )
 
-    def list_alerts(self) -> List[SecurityAlert]:
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT payload_json FROM alerts ORDER BY timestamp ASC, id ASC"
+    def save_alerts(self, alerts: list[Alert]) -> int:
+        """Bulk-save a list of alerts. Returns the number saved."""
+        with self._lock:
+            for alert in alerts:
+                self.save_alert(alert)
+        return len(alerts)
+
+    def get_alert(self, alert_id: str) -> Optional[Alert]:
+        """Fetch one alert by ID, or None if not found."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload FROM alerts WHERE alert_id = ?",
+                (alert_id,),
+            ).fetchone()
+        return Alert.model_validate_json(row["payload"]) if row else None
+
+    def list_alerts(
+        self,
+        surface: Optional[Surface | str] = None,
+        status: Optional[AlertStatus | str] = None,
+    ) -> list[Alert]:
+        """List alerts ordered chronologically, with optional surface/status filters."""
+        clauses: list[str] = []
+        params: list[str] = []
+        if surface is not None:
+            clauses.append("surface = ?")
+            params.append(_norm_enum_value(surface))  # type: ignore[arg-type]
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(_norm_enum_value(status))  # type: ignore[arg-type]
+
+        sql = "SELECT payload FROM alerts"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY timestamp ASC, alert_id ASC"
+
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+        return [Alert.model_validate_json(r["payload"]) for r in rows]
+
+    def get_alert_status(self, alert_id: str) -> Optional[AlertStatus]:
+        """Return PENDING / INVESTIGATED / RESOLVED for an alert, or None if missing."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT status FROM alerts WHERE alert_id = ?",
+                (alert_id,),
+            ).fetchone()
+        return AlertStatus(row["status"]) if row else None
+
+    def update_alert_status(self, alert_id: str, status: AlertStatus) -> None:
+        """Explicitly set an alert's queue status."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE alerts SET status = ? WHERE alert_id = ?",
+                (status.value, alert_id),
+            )
+
+    # ─────────────────────────────────────────────────────────
+    # Reports & Dual Investigation Context
+    # ─────────────────────────────────────────────────────────
+    def save_report(self, report: InvestigationReport) -> None:
+        """Save (or replace) a STATELESS or HINDSIGHT report for an alert."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO reports (alert_id, mode, risk_level, confidence, payload, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(alert_id, mode) DO UPDATE SET
+                    risk_level = excluded.risk_level,
+                    confidence = excluded.confidence,
+                    payload = excluded.payload,
+                    created_at = excluded.created_at
+                """,
+                (
+                    report.alert_id,
+                    report.mode.value,
+                    report.risk_level.value,
+                    report.confidence,
+                    report.model_dump_json(),
+                    report.created_at.isoformat(),
+                ),
+            )
+            # Advance status from PENDING -> INVESTIGATED (never downgrade RESOLVED)
+            self._conn.execute(
+                "UPDATE alerts SET status = ? WHERE alert_id = ? AND status = ?",
+                (AlertStatus.INVESTIGATED.value, report.alert_id, AlertStatus.PENDING.value),
+            )
+
+    def get_report(
+        self, alert_id: str, mode: InvestigationMode | str
+    ) -> Optional[InvestigationReport]:
+        """Fetch one report by alert_id and mode."""
+        mode_val = _norm_enum_value(mode)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload FROM reports WHERE alert_id = ? AND mode = ?",
+                (alert_id, mode_val),
+            ).fetchone()
+        return InvestigationReport.model_validate_json(row["payload"]) if row else None
+
+    def get_reports_for_alert(self, alert_id: str) -> dict[InvestigationMode, InvestigationReport]:
+        """Return {InvestigationMode: InvestigationReport} for an alert."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT mode, payload FROM reports WHERE alert_id = ?",
+                (alert_id,),
             ).fetchall()
-        return [SecurityAlert.model_validate_json(r["payload_json"]) for r in rows]
-
-    def get_alert(self, alert_id: str) -> Optional[SecurityAlert]:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT payload_json FROM alerts WHERE id = ?", (alert_id,)
-            ).fetchone()
-        if not row:
-            return None
-        return SecurityAlert.model_validate_json(row["payload_json"])
-
-    def save_alert(self, alert: SecurityAlert) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO alerts (id, timestamp, surface, is_custom, payload_json)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    alert.id,
-                    alert.timestamp,
-                    alert.surface.value,
-                    int(alert.is_custom),
-                    alert.model_dump_json(),
-                ),
-            )
-
-    def save_investigation(self, result: InvestigationResult) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO investigations
-                    (alert_id, mode, risk_score, severity, classification, payload_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    result.alert_id,
-                    result.mode.value,
-                    result.risk_score,
-                    result.severity.value,
-                    result.classification,
-                    result.model_dump_json(),
-                    result.created_at,
-                ),
-            )
-
-    def get_latest_investigation(
-        self, alert_id: str, mode: InvestigationMode
-    ) -> Optional[InvestigationResult]:
-        with self._connect() as conn:
-            row = conn.execute(
-                """
-                SELECT payload_json FROM investigations
-                WHERE alert_id = ? AND mode = ?
-                ORDER BY id DESC LIMIT 1
-                """,
-                (alert_id, mode.value),
-            ).fetchone()
-        if not row:
-            return None
-        return InvestigationResult.model_validate_json(row["payload_json"])
-
-    def list_investigations(self, limit: int = 200) -> List[InvestigationResult]:
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT payload_json FROM investigations ORDER BY id DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
-        return [InvestigationResult.model_validate_json(r["payload_json"]) for r in rows]
-
-    def save_verdict(self, feedback: AnalystFeedback) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO verdicts
-                    (alert_id, verdict, analyst_note, reviewed_by, reviewed_at, retained_in_hindsight, memory_backend)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    feedback.alert_id,
-                    feedback.verdict.value,
-                    feedback.analyst_note,
-                    feedback.reviewed_by,
-                    feedback.reviewed_at,
-                    int(feedback.retained_in_hindsight),
-                    feedback.memory_backend,
-                ),
-            )
-
-    def get_verdict(self, alert_id: str) -> Optional[AnalystFeedback]:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM verdicts WHERE alert_id = ?", (alert_id,)
-            ).fetchone()
-        if not row:
-            return None
-        return AnalystFeedback(
-            alert_id=row["alert_id"],
-            verdict=Verdict(row["verdict"]),
-            analyst_note=row["analyst_note"],
-            reviewed_by=row["reviewed_by"],
-            reviewed_at=row["reviewed_at"],
-            retained_in_hindsight=bool(row["retained_in_hindsight"]),
-            memory_backend=row["memory_backend"],
-        )
-
-    def list_verdicts(self) -> Dict[str, AnalystFeedback]:
-        with self._connect() as conn:
-            rows = conn.execute("SELECT * FROM verdicts").fetchall()
         return {
-            r["alert_id"]: AnalystFeedback(
-                alert_id=r["alert_id"],
-                verdict=Verdict(r["verdict"]),
-                analyst_note=r["analyst_note"],
-                reviewed_by=r["reviewed_by"],
-                reviewed_at=r["reviewed_at"],
-                retained_in_hindsight=bool(r["retained_in_hindsight"]),
-                memory_backend=r["memory_backend"],
-            )
+            InvestigationMode(r["mode"]): InvestigationReport.model_validate_json(r["payload"])
             for r in rows
         }
 
-    def save_retained_memory(self, record: RetainedMemoryRecord) -> int:
-        with self._connect() as conn:
-            cur = conn.execute(
+    def list_reports(
+        self, mode: Optional[InvestigationMode | str] = None
+    ) -> list[InvestigationReport]:
+        """List all saved reports, optionally filtered by STATELESS or HINDSIGHT."""
+        sql = "SELECT payload FROM reports"
+        params: list[str] = []
+        if mode is not None:
+            sql += " WHERE mode = ?"
+            params.append(_norm_enum_value(mode))  # type: ignore[arg-type]
+        sql += " ORDER BY created_at ASC"
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+        return [InvestigationReport.model_validate_json(r["payload"]) for r in rows]
+
+    def save_dual_result(self, result: DualInvestigationResult) -> None:
+        """Persist a full DualInvestigationResult (alert + both reports + flags + memories)."""
+        now = utc_now().isoformat()
+        memories_json = json.dumps(
+            [m.model_dump(mode="json") for m in result.recalled_memories]
+        )
+        with self._lock, self._conn:
+            self.save_alert(result.alert)
+            self.save_report(result.stateless)
+            self.save_report(result.hindsight)
+            self._conn.execute(
                 """
-                INSERT INTO retained_memories
-                    (alert_id, bank_id, verdict, content, context, metadata_json, backend, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO investigation_context
+                    (alert_id, rule_flags_json, recalled_memories_json, reflection, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(alert_id) DO UPDATE SET
+                    rule_flags_json = excluded.rule_flags_json,
+                    recalled_memories_json = excluded.recalled_memories_json,
+                    reflection = excluded.reflection,
+                    updated_at = excluded.updated_at
                 """,
                 (
-                    record.alert_id,
-                    record.bank_id,
-                    record.verdict,
-                    record.content,
-                    record.context,
-                    json.dumps(record.metadata),
-                    record.backend,
-                    record.created_at,
+                    result.alert.alert_id,
+                    result.rule_flags.model_dump_json(),
+                    memories_json,
+                    result.reflection,
+                    now,
                 ),
             )
-            return int(cur.lastrowid)
 
-    def list_retained_memories(
-        self, bank_id: Optional[str] = None
-    ) -> List[RetainedMemoryRecord]:
-        with self._connect() as conn:
-            if bank_id:
-                rows = conn.execute(
-                    """
-                    SELECT * FROM retained_memories
-                    WHERE bank_id = ?
-                    ORDER BY id DESC
-                    """,
-                    (bank_id,),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT * FROM retained_memories ORDER BY id DESC"
-                ).fetchall()
-        return [
-            RetainedMemoryRecord(
-                id=r["id"],
-                alert_id=r["alert_id"],
-                bank_id=r["bank_id"],
-                verdict=r["verdict"],
-                content=r["content"],
-                context=r["context"],
-                metadata=json.loads(r["metadata_json"] or "{}"),
-                backend=r["backend"],
-                created_at=r["created_at"],
+    def get_dual_result(self, alert_id: str) -> Optional[DualInvestigationResult]:
+        """Rebuild a saved DualInvestigationResult for an alert, or None if incomplete."""
+        alert = self.get_alert(alert_id)
+        if alert is None:
+            return None
+        reports = self.get_reports_for_alert(alert_id)
+        if InvestigationMode.STATELESS not in reports or InvestigationMode.HINDSIGHT not in reports:
+            return None
+
+        with self._lock:
+            ctx = self._conn.execute(
+                """
+                SELECT rule_flags_json, recalled_memories_json, reflection
+                FROM investigation_context WHERE alert_id = ?
+                """,
+                (alert_id,),
+            ).fetchone()
+
+        if ctx:
+            rule_flags = RuleFlags.model_validate_json(ctx["rule_flags_json"])
+            recalled = [
+                RecalledMemory.model_validate(item)
+                for item in json.loads(ctx["recalled_memories_json"])
+            ]
+            reflection = ctx["reflection"]
+        else:
+            rule_flags = RuleFlags()
+            recalled = []
+            reflection = ""
+
+        return DualInvestigationResult(
+            alert=alert,
+            stateless=reports[InvestigationMode.STATELESS],
+            hindsight=reports[InvestigationMode.HINDSIGHT],
+            rule_flags=rule_flags,
+            recalled_memories=recalled,
+            reflection=reflection,
+        )
+
+    # ─────────────────────────────────────────────────────────
+    # Analyst Verdicts
+    # ─────────────────────────────────────────────────────────
+    def save_verdict(self, verdict: AnalystVerdict) -> None:
+        """Save (or update) an analyst's verdict and mark the alert RESOLVED."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO verdicts (alert_id, verdict, note, analyst_id, timestamp, payload)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(alert_id) DO UPDATE SET
+                    verdict = excluded.verdict,
+                    note = excluded.note,
+                    analyst_id = excluded.analyst_id,
+                    timestamp = excluded.timestamp,
+                    payload = excluded.payload
+                """,
+                (
+                    verdict.alert_id,
+                    verdict.verdict.value,
+                    verdict.note,
+                    verdict.analyst_id,
+                    verdict.timestamp.isoformat(),
+                    verdict.model_dump_json(),
+                ),
             )
-            for r in rows
-        ]
+            self._conn.execute(
+                "UPDATE alerts SET status = ? WHERE alert_id = ?",
+                (AlertStatus.RESOLVED.value, verdict.alert_id),
+            )
 
-    def get_state(self, key: str, default: str = "") -> str:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT value FROM app_state WHERE key = ?", (key,)
+    def get_verdict(self, alert_id: str) -> Optional[AnalystVerdict]:
+        """Fetch the analyst verdict for an alert, or None if unresolved."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload FROM verdicts WHERE alert_id = ?",
+                (alert_id,),
+            ).fetchone()
+        return AnalystVerdict.model_validate_json(row["payload"]) if row else None
+
+    def list_verdicts(self) -> list[AnalystVerdict]:
+        """List all analyst verdicts ordered by timestamp."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT payload FROM verdicts ORDER BY timestamp ASC"
+            ).fetchall()
+        return [AnalystVerdict.model_validate_json(r["payload"]) for r in rows]
+
+    # ─────────────────────────────────────────────────────────
+    # Demo State, Stats & Reset
+    # ─────────────────────────────────────────────────────────
+    def set_demo_state(self, key: str, value: str) -> None:
+        """Store a demo state key/value pair (e.g. 'seeded_at', 'demo_mode')."""
+        now = utc_now().isoformat()
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO demo_state (key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value = excluded.value,
+                    updated_at = excluded.updated_at
+                """,
+                (key, value, now),
+            )
+
+    def get_demo_state(self, key: str, default: Optional[str] = None) -> Optional[str]:
+        """Read a demo state value, or return default if missing."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT value FROM demo_state WHERE key = ?",
+                (key,),
             ).fetchone()
         return row["value"] if row else default
 
-    def set_state(self, key: str, value: str) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)",
-                (key, value),
-            )
+    def get_counts(self) -> dict[str, int]:
+        """Return summary counts for the UI sidebar and status checks."""
+        with self._lock:
+            alerts = self._conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+            pending = self._conn.execute(
+                "SELECT COUNT(*) FROM alerts WHERE status = ?", (AlertStatus.PENDING.value,)
+            ).fetchone()[0]
+            investigated = self._conn.execute(
+                "SELECT COUNT(*) FROM alerts WHERE status = ?", (AlertStatus.INVESTIGATED.value,)
+            ).fetchone()[0]
+            resolved = self._conn.execute(
+                "SELECT COUNT(*) FROM alerts WHERE status = ?", (AlertStatus.RESOLVED.value,)
+            ).fetchone()[0]
+            reports = self._conn.execute("SELECT COUNT(*) FROM reports").fetchone()[0]
+            verdicts = self._conn.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0]
+        return {
+            "alerts": alerts,
+            "pending": pending,
+            "investigated": investigated,
+            "resolved": resolved,
+            "reports": reports,
+            "verdicts": verdicts,
+        }
 
-    def reset_runtime_tables(self, clear_custom_alerts: bool = False) -> None:
-        """Clear verdicts, investigations, and local memory audit log for clean demo resets."""
-        with self._connect() as conn:
-            conn.execute("DELETE FROM investigations")
-            conn.execute("DELETE FROM verdicts")
-            conn.execute("DELETE FROM retained_memories")
-            if clear_custom_alerts:
-                conn.execute("DELETE FROM alerts WHERE is_custom = 1")
-        self.ensure_default_alerts_loaded()
+    def reset(self) -> None:
+        """Wipe all tables cleanly so the demo can be replayed from scratch."""
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM verdicts")
+            self._conn.execute("DELETE FROM investigation_context")
+            self._conn.execute("DELETE FROM reports")
+            self._conn.execute("DELETE FROM alerts")
+            self._conn.execute("DELETE FROM demo_state")
+
+    def seed_from_json(self, json_path: str | Path) -> int:
+        """Load a JSON list of alert dicts (e.g. data/incidents.json) into the DB."""
+        raw = json.loads(Path(json_path).read_text(encoding="utf-8"))
+        alerts = [Alert.model_validate(item) for item in raw]
+        count = self.save_alerts(alerts)
+        self.set_demo_state("seeded_at", utc_now().isoformat())
+        self.set_demo_state("seed_source", str(json_path))
+        return count
+
+
+__all__ = ["Storage", "DEFAULT_DB_PATH"]
