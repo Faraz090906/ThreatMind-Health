@@ -84,10 +84,32 @@ HINDSIGHT_BANK_ID=threatmind-health-soc-v1
 
 > **Offline / Zero-Key Mode:** If keys are not yet configured, ThreatMind Health automatically runs with a transparent local semantic-entity fallback (`local_fallback`) so the full UI, tests, and evaluation pipeline remain runnable out of the box. Live Hindsight Cloud and Groq status badges appear in the sidebar.
 
-### 3. Run the Streamlit App
+### 3. Build & Run the ThreatMind Health Platform (Recommended)
+
+#### Build the React Frontend (`frontend/`)
 
 ```bash
-streamlit run app.py
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+#### Start the Full-Stack Server (`backend/api.py`)
+
+```bash
+# Windows PowerShell:
+.venv\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+# macOS / Linux:
+# uvicorn backend.api:app --host 127.0.0.1 --port 8000
+```
+
+Open **http://127.0.0.1:8000** in your browser to access all 6 SOC views (**Command Center**, **Investigations**, **Memory Intelligence**, **Attack Timeline**, **Evaluation**, and **Settings**).
+
+#### Alternative: Run the Legacy Streamlit Workbench
+
+```bash
+.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
 ### 4. Run Evaluation Benchmark & Tests
@@ -116,23 +138,30 @@ pytest -v
 
 ```text
 ThreatMind-Health/
-├── app.py                 # Streamlit entry point, layout & sidebar controls
-├── schemas.py             # Shared Pydantic data contracts
-├── rules.py               # Deterministic pre-checks (PHI, off-hours, egress, OAuth)
-├── storage.py             # SQLite alert queue, verdicts, investigations & audit log
-├── memory.py              # Hindsight retain / recall / reflect client wrapper
+├── backend/
+│   ├── api.py             # Starlette/Uvicorn ASGI REST API + static frontend serving
+│   ├── rules.py           # Deterministic pre-checks (PHI, off-hours, egress, OAuth)
+│   ├── schemas.py         # Shared Pydantic data contracts
+│   ├── service.py         # Backend orchestration facade (ThreatMindService)
+│   └── storage.py         # SQLite alert queue, verdicts, investigations & audit log
+├── frontend/              # React + TypeScript + Tailwind + Framer Motion + Cytoscape.js UI
+│   ├── src/
+│   │   ├── components/    # Floating top navigation shell & reusable UI primitives
+│   │   └── pages/         # Command Center, Investigations, Memory, Timeline, Evaluation, Settings
+│   └── package.json
+├── memory.py              # Hindsight retain / recall / reflect client wrapper + SQLite fallback
 ├── agent.py               # Dual-mode Groq investigator (Stateless vs. Hindsight)
-├── service.py             # Backend orchestration facade
+├── chatbot_proxy.py       # Clinical AI chatbot wrapper with Hindsight recall
 ├── eval.py                # Reproducible Stateless vs. Hindsight benchmark script
+├── app.py                 # Legacy Streamlit entry point
+├── ui/                    # Legacy Streamlit workbench tabs
 ├── data/
 │   ├── incidents.json     # 500 synthetic alerts across 4 surfaces + routines
-│   └── generate_incidents.py # deterministic dataset generator
-├── ui/
-│   ├── workbench.py       # Tab 1: Side-by-side comparison & verdict retention
-│   ├── memory_view.py     # Tab 2: Hindsight recall / reflect inspector
-│   └── timeline_view.py   # Tab 3: Cross-surface attack timeline & learning curve
+│   └── generate_incidents.py # Deterministic dataset generator
 ├── tests/
-│   └── test_core.py       # Pytest verification suite
+│   ├── test_core.py       # Core service & memory round-trip tests
+│   └── test_ml_pipeline.py # Dataset, agent, memory, chatbot proxy & eval tests
+├── article.md             # Technical engineering article on pairing rules with Hindsight
 ├── requirements.txt
 └── .env.example
 ```
