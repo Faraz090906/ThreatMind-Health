@@ -133,7 +133,13 @@ async def run_investigation(request: Request) -> JSONResponse:
             if raw:
                 body = json.loads(raw)
         mode = body.get("mode")
-        result = await asyncio.to_thread(get_service().investigate_alert, alert_id, mode=mode)
+        recall_budget = body.get("recall_budget")
+        result = await asyncio.to_thread(
+            get_service().investigate_alert,
+            alert_id,
+            mode=mode,
+            recall_budget=recall_budget,
+        )
         return JSONResponse({"investigated": True, **result})
     except Exception as exc:
         return _error_response(exc)
@@ -250,11 +256,20 @@ async def get_eval_results(request: Request) -> JSONResponse:
     try:
         def _work():
             eval_path = ROOT / "data" / "eval_results.json"
+            history_path = ROOT / "data" / "eval_history.json"
             saved = None
             if eval_path.exists():
                 saved = json.loads(eval_path.read_text(encoding="utf-8"))
+            history: list[dict[str, Any]] = []
+            if history_path.exists():
+                loaded = json.loads(history_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    history = loaded
+            if saved and not history:
+                history = [saved]
             return {
                 "saved_eval": saved,
+                "history": history,
                 "dataset_total": len(get_service().storage.list_alerts()),
             }
 
@@ -272,8 +287,30 @@ async def run_eval_endpoint(request: Request) -> JSONResponse:
                 body = json.loads(raw)
         limit = min(max(int(body.get("limit", 16)), 4), 48)
         live = bool(body.get("live", False))
-        results = await asyncio.to_thread(run_benchmark, use_live_apis=live, limit=limit)
-        return JSONResponse(results)
+
+        def _work():
+            from datetime import datetime, timezone
+
+            results = run_benchmark(use_live_apis=live, limit=limit, delay_seconds=1.0 if live else 0.0)
+            results["generated_at"] = datetime.now(timezone.utc).isoformat()
+            eval_path = ROOT / "data" / "eval_results.json"
+            history_path = ROOT / "data" / "eval_history.json"
+
+            history: list[dict[str, Any]] = []
+            if history_path.exists():
+                loaded = json.loads(history_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    history = loaded
+            elif eval_path.exists():
+                history = [json.loads(eval_path.read_text(encoding="utf-8"))]
+
+            history.insert(0, results)
+            history = history[:15]
+            history_path.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+            eval_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+            return {"result": results, "history": history}
+
+        return JSONResponse(await asyncio.to_thread(_work))
     except Exception as exc:
         return _error_response(exc)
 

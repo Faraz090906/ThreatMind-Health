@@ -1,89 +1,1880 @@
 {
-  "generated_at": "2026-12-17T10:03:58.571738+00:00",
-  "live_apis_used": false,
+  "sample_size": 24,
+  "sampling_strategy": "stratified_by_surface_and_label",
   "seed_count": 5,
+  "live_requested": true,
+  "groq_configured": true,
+  "providers_used": [
+    "groq:openai/gpt-oss-20b",
+    "error_fallback",
+    "groq:openai/gpt-oss-120b",
+    "groq:qwen/qwen3.8-27b"
+  ],
+  "retain_backends": [
+    "hindsight_cloud"
+  ],
+  "recall_backends": [
+    "hindsight_cloud"
+  ],
+  "reflect_backend": "hindsight_cloud",
+  "memory_relevance": {
+    "chain_linked_alerts_evaluated": 11,
+    "relevant_seed_recalled": 11,
+    "hit_rate": 1.0
+  },
+  "recall_score_summary": {
+    "final": 0.8453,
+    "semantic": 0.6057,
+    "keyword": 0.9911,
+    "reranker": null
+  },
+  "evidence_consistency": {
+    "total_evaluated": 24,
+    "all_checks_passed": 24,
+    "pass_rate": 1.0
+  },
+  "memory_contribution_score": {
+    "overall_mcs": 0.745,
+    "experimental_disclaimer": "Experimental project metric (not an industry standard).",
+    "components": {
+      "retrieval_relevance": 1.0,
+      "investigation_influence": 0.5,
+      "deviation_detection": 0.2667,
+      "anti_auto_whitelist": 0.9583,
+      "evidence_traceability": 1.0
+    }
+  },
+  "note": "Live Groq + Hindsight evaluation on balanced synthetic alerts; not clinical/production evidence.",
   "stateless": {
-    "mode": "stateless",
-    "total_evaluated": 13,
-    "threat_count": 10,
-    "benign_count": 3,
-    "true_positives": 9,
-    "false_positives": 2,
-    "true_negatives": 1,
-    "false_negatives": 1,
-    "threat_detection_rate": 0.9,
-    "fp_suppression_rate": 0.3333,
-    "precision": 0.8182,
-    "recall": 0.9,
-    "f1_score": 0.8571,
-    "avg_threat_risk_score": 85.9,
-    "avg_benign_risk_score": 72.0
+    "mode": "STATELESS",
+    "total_alerts": 11,
+    "threats_total": 3,
+    "threats_detected": 3,
+    "false_positives_total": 8,
+    "false_positives_flagged": 0,
+    "tp": 3,
+    "fp": 0,
+    "tn": 8,
+    "fn": 0,
+    "detection_rate": 1.0,
+    "false_positive_rate": 0.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "per_class": {
+      "confirmed_threat": {
+        "total": 3,
+        "detected": 3,
+        "missed": 0,
+        "recall": 1.0
+      },
+      "confirmed_false_positive": {
+        "total": 8,
+        "correctly_not_escalated": 8,
+        "false_alarms": 0,
+        "specificity": 1.0
+      }
+    },
+    "per_surface": {
+      "CHATBOT_AI": {
+        "total": 1,
+        "threats": 0,
+        "threats_detected": 0,
+        "benign": 1,
+        "benign_flagged_as_threat": 0
+      },
+      "EHR_DB": {
+        "total": 2,
+        "threats": 0,
+        "threats_detected": 0,
+        "benign": 2,
+        "benign_flagged_as_threat": 0
+      },
+      "IAM": {
+        "total": 5,
+        "threats": 3,
+        "threats_detected": 3,
+        "benign": 2,
+        "benign_flagged_as_threat": 0
+      },
+      "OUTBOUND_API": {
+        "total": 3,
+        "threats": 0,
+        "threats_detected": 0,
+        "benign": 3,
+        "benign_flagged_as_threat": 0
+      }
+    }
   },
   "hindsight": {
-    "mode": "hindsight_5",
-    "total_evaluated": 13,
-    "threat_count": 10,
-    "benign_count": 3,
-    "true_positives": 10,
-    "false_positives": 3,
-    "true_negatives": 0,
-    "false_negatives": 0,
-    "threat_detection_rate": 1.0,
-    "fp_suppression_rate": 0.0,
-    "precision": 0.7692,
+    "mode": "HINDSIGHT",
+    "total_alerts": 11,
+    "threats_total": 3,
+    "threats_detected": 3,
+    "false_positives_total": 8,
+    "false_positives_flagged": 0,
+    "tp": 3,
+    "fp": 0,
+    "tn": 8,
+    "fn": 0,
+    "detection_rate": 1.0,
+    "false_positive_rate": 0.0,
+    "precision": 1.0,
     "recall": 1.0,
-    "f1_score": 0.8696,
-    "avg_threat_risk_score": 92.5,
-    "avg_benign_risk_score": 82.0
-  },
-  "learning_curve": [
-    {
-      "retained_memories": 0,
-      "threat_detection_rate": 0.9,
-      "fp_suppression_rate": 0.3333,
-      "f1_score": 0.8571,
-      "avg_threat_risk_score": 85.9,
-      "avg_benign_risk_score": 72.0
+    "per_class": {
+      "confirmed_threat": {
+        "total": 3,
+        "detected": 3,
+        "missed": 0,
+        "recall": 1.0
+      },
+      "confirmed_false_positive": {
+        "total": 8,
+        "correctly_not_escalated": 8,
+        "false_alarms": 0,
+        "specificity": 1.0
+      }
     },
-    {
-      "retained_memories": 1,
-      "threat_detection_rate": 1.0,
-      "fp_suppression_rate": 0.3333,
-      "f1_score": 0.9091,
-      "avg_threat_risk_score": 92.5,
-      "avg_benign_risk_score": 72.7
-    },
-    {
-      "retained_memories": 2,
-      "threat_detection_rate": 1.0,
-      "fp_suppression_rate": 0.0,
-      "f1_score": 0.8696,
-      "avg_threat_risk_score": 92.5,
-      "avg_benign_risk_score": 82.0
-    },
-    {
-      "retained_memories": 3,
-      "threat_detection_rate": 1.0,
-      "fp_suppression_rate": 0.0,
-      "f1_score": 0.8696,
-      "avg_threat_risk_score": 92.5,
-      "avg_benign_risk_score": 82.0
-    },
-    {
-      "retained_memories": 4,
-      "threat_detection_rate": 1.0,
-      "fp_suppression_rate": 0.0,
-      "f1_score": 0.8696,
-      "avg_threat_risk_score": 92.5,
-      "avg_benign_risk_score": 82.0
-    },
-    {
-      "retained_memories": 5,
-      "threat_detection_rate": 1.0,
-      "fp_suppression_rate": 0.0,
-      "f1_score": 0.8696,
-      "avg_threat_risk_score": 92.5,
-      "avg_benign_risk_score": 82.0
+    "per_surface": {
+      "CHATBOT_AI": {
+        "total": 1,
+        "threats": 0,
+        "threats_detected": 0,
+        "benign": 1,
+        "benign_flagged_as_threat": 0
+      },
+      "EHR_DB": {
+        "total": 2,
+        "threats": 0,
+        "threats_detected": 0,
+        "benign": 2,
+        "benign_flagged_as_threat": 0
+      },
+      "IAM": {
+        "total": 5,
+        "threats": 3,
+        "threats_detected": 3,
+        "benign": 2,
+        "benign_flagged_as_threat": 0
+      },
+      "OUTBOUND_API": {
+        "total": 3,
+        "threats": 0,
+        "threats_detected": 0,
+        "benign": 3,
+        "benign_flagged_as_threat": 0
+      }
     }
-  ]
+  },
+  "cases": [
+    {
+      "alert_id": "INC-002",
+      "surface": "CHATBOT_AI",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-009",
+        "INC-005",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.7954,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.6316,
+          "reranker": null,
+          "semantic": 0.5559,
+          "keyword": null
+        },
+        "INC-005": {
+          "final": 0.5789,
+          "reranker": null,
+          "semantic": 0.5679,
+          "keyword": null
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6597,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5751,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-001 on (app:SymptomAssist-Pro, destination:internal_only, phi_types:diagnosis), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only, phi_types:diagnosis, time_window:14:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-003",
+      "surface": "EHR_DB",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-005",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.762,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.6316,
+          "reranker": null,
+          "semantic": 0.58,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.5789,
+          "reranker": null,
+          "semantic": 0.5835,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6375,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5557,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (app:SymptomAssist-Pro, destination:internal_only, phi_types:diagnosis,icd-10), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, phi_types:mrn), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only, phi_types:diagnosis,mrn, time_window:16:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-006",
+      "surface": "IAM",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-001",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.7645,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.7895,
+          "reranker": null,
+          "semantic": 0.6066,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.5789,
+          "reranker": null,
+          "semantic": 0.6163,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.4446,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5471,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "HIGH",
+      "hindsight": "HIGH",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (account:b.verma, destination:internal_only, phi_types:mrn), but DEVIATES on (data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, phi_types:mrn, time_window:01:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:01:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [
+          "INC-005"
+        ],
+        "what_memory_changed": "The recall of incident INC-005, which involved the same account accessing psychiatry PHI and included expanded data categories (insurance id, ssn), elevated the risk assessment from a routine off\u2011hour access to a high\u2011risk potential data exfiltration scenario."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-004",
+      "surface": "OUTBOUND_API",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-005",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5523,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.6316,
+          "reranker": null,
+          "semantic": 0.6374,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.5789,
+          "reranker": null,
+          "semantic": 0.5972,
+          "keyword": null
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6537,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5974,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "MEDIUM",
+      "hindsight": "CRITICAL",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (app:SymptomAssist-Pro, phi_types:diagnosis), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (phi_types:diagnosis), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (context), but DEVIATES on (account, destination, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "escalated",
+        "newly_linked_incidents": [
+          "INC-001"
+        ],
+        "what_memory_changed": "The recall of INC-001, a CONFIRMED_THREAT involving the same application (SymptomAssist-Pro) and oncology cohort, significantly escalated the risk from a potential misconfiguration to a likely targeted exfiltration. The deviation analysis highlighted that while the account changed, the introduction of an external destination for PHI transmission is a critical behavioral shift from the internal-only baseline of the prior incident, confirming the malicious nature of the current activity."
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-020",
+      "surface": "CHATBOT_AI",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-009",
+        "INC-005",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5299,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.8421,
+          "reranker": null,
+          "semantic": 0.6203,
+          "keyword": null
+        },
+        "INC-005": {
+          "final": 0.2105,
+          "reranker": null,
+          "semantic": 0.6051,
+          "keyword": null
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5454,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.6043,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "LOW",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only, time_window:11:xx), but DEVIATES on (account).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only), but DEVIATES on (account, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (time_window:11:xx), but DEVIATES on (account).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only), but DEVIATES on (account, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only), but DEVIATES on (account, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-015",
+      "surface": "EHR_DB",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-009",
+        "INC-005",
+        "INC-001",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-009": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.507,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.9474,
+          "reranker": null,
+          "semantic": 0.5534,
+          "keyword": null
+        },
+        "INC-001": {
+          "final": 0.7368,
+          "reranker": null,
+          "semantic": 0.5902,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6944,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.5385,
+          "reranker": null,
+          "semantic": 0.5289,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "MEDIUM",
+      "hindsight": "LOW",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [
+          "INC-014"
+        ],
+        "what_memory_changed": "Historical false positive (INC-014) with same account and app indicates routine QA activity, lowering risk from medium to low."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-013",
+      "surface": "IAM",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-005",
+        "INC-009",
+        "INC-012",
+        "INC-014"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5793,
+          "keyword": null
+        },
+        "INC-005": {
+          "final": 0.9474,
+          "reranker": null,
+          "semantic": 0.719,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.7895,
+          "reranker": null,
+          "semantic": 0.6081,
+          "keyword": null
+        },
+        "INC-012": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6786,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 0.5385,
+          "reranker": null,
+          "semantic": 0.6013,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:02:xx), but DEVIATES on (account, data_category).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (app:Epic-EHR-Web, destination:internal_only, phi_types:mrn), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (app:Epic-EHR-Web, destination:internal_only, phi_types:mrn,triage notes, time_window:02:xx), but DEVIATES on (account)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-439",
+      "surface": "OUTBOUND_API",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-009",
+        "INC-001",
+        "INC-005",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-009": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6776,
+          "keyword": null
+        },
+        "INC-001": {
+          "final": 0.5789,
+          "reranker": null,
+          "semantic": 0.7537,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.5263,
+          "reranker": null,
+          "semantic": 0.5728,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6955,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.7023,
+          "keyword": 1.0
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "LOW",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-009 on (time_window:08:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only, phi_types:diagnosis, time_window:08:xx), but DEVIATES on (account).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only, phi_types:diagnosis), but DEVIATES on (account, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": "Recalled INC-014 (FALSE_POSITIVE) provided context that internal service accounts performing routine data transfers are often benign, but the deviation in data category (Diagnosis vs. Imaging Metadata) and time window (08:xx vs. 03:xx) prevented automatic suppression. However, the current alert's explicit 'Approved' status and internal destination outweigh the deviations, leading to a LOW risk assessment rather than MEDIUM."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-007",
+      "surface": "CHATBOT_AI",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-001",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6941,
+          "keyword": 0.9795
+        },
+        "INC-001": {
+          "final": 0.7895,
+          "reranker": null,
+          "semantic": 0.5815,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.4737,
+          "reranker": null,
+          "semantic": 0.6126,
+          "keyword": null
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.4688,
+          "keyword": null
+        },
+        "INC-012": {
+          "final": 0.9231,
+          "reranker": null,
+          "semantic": 0.5621,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "HIGH",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (phi_types:dob, time_window:11:xx), but DEVIATES on (account, destination, data_category).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (account:b.verma, phi_types:mrn,psychiatry notes), but DEVIATES on (destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (time_window:11:xx), but DEVIATES on (account, destination, data_category).",
+        "Matches prior FALSE_POSITIVE INC-012 on (phi_types:mrn), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (context), but DEVIATES on (account, destination, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-143",
+      "surface": "EHR_DB",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-009",
+        "INC-001",
+        "INC-012",
+        "INC-014"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.7011,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.8947,
+          "reranker": null,
+          "semantic": 0.5694,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.6316,
+          "reranker": null,
+          "semantic": 0.5853,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.576,
+          "keyword": 0.7581
+        },
+        "INC-014": {
+          "final": 0.9231,
+          "reranker": null,
+          "semantic": 0.6545,
+          "keyword": 1.0
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "HIGH",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:05:xx), but DEVIATES on (account, data_category).",
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only, phi_types:diagnosis), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only, phi_types:diagnosis), but DEVIATES on (account, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-262",
+      "surface": "IAM",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-001",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6178,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.8947,
+          "reranker": null,
+          "semantic": 0.6294,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.7368,
+          "reranker": null,
+          "semantic": 0.5438,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6382,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.6923,
+          "reranker": null,
+          "semantic": 0.5368,
+          "keyword": 1.0
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "HIGH",
+      "hindsight": "HIGH",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (phi_types:diagnosis), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (phi_types:diagnosis, time_window:14:xx), but DEVIATES on (account, destination, data_category).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (context), but DEVIATES on (account, destination, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [
+          "INC-005",
+          "INC-001",
+          "INC-009"
+        ],
+        "what_memory_changed": "Historical confirmed threats INC-005, INC-001, and INC-009 involving diagnosis PHI and external domain changes were recalled, raising risk from medium to high; the external destination deviation and expanded data categories were identified as significant deviations, prompting escalation."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-008",
+      "surface": "OUTBOUND_API",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-009",
+        "INC-001",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6213,
+          "keyword": null
+        },
+        "INC-009": {
+          "final": 0.7895,
+          "reranker": null,
+          "semantic": 0.6919,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.6842,
+          "reranker": null,
+          "semantic": 0.5719,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5837,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.567,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "HIGH",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (account:b.verma, phi_types:mrn,psychiatry notes), but DEVIATES on (destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (phi_types:mrn), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (context), but DEVIATES on (account, destination, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-081",
+      "surface": "CHATBOT_AI",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-009",
+        "INC-005",
+        "INC-012",
+        "INC-014"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.7955,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.6316,
+          "reranker": null,
+          "semantic": 0.5989,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.2105,
+          "reranker": null,
+          "semantic": 0.5689,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.578,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 0.9231,
+          "reranker": null,
+          "semantic": 0.6919,
+          "keyword": 1.0
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-016",
+      "surface": "EHR_DB",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-005",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5662,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.9474,
+          "reranker": null,
+          "semantic": 0.7436,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.8947,
+          "reranker": null,
+          "semantic": 0.6152,
+          "keyword": null
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5979,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5541,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "LOW",
+      "hindsight": "LOW",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only, time_window:10:xx), but DEVIATES on (account, data_category).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (app:Epic-EHR-Web, destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (time_window:10:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-012 on (app:Epic-EHR-Web, destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only), but DEVIATES on (account, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [
+          "INC-005",
+          "INC-001"
+        ],
+        "what_memory_changed": "Historical confirmed threat INC-005 involved bulk access of psychiatry intake notes (diagnosis, MRN, psychiatry notes). The current alert involves medication orders, a less sensitive PHI category, and occurs during business hours, reducing the risk assessment."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-019",
+      "surface": "IAM",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-009",
+        "INC-005",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6193,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.9474,
+          "reranker": null,
+          "semantic": 0.6247,
+          "keyword": null
+        },
+        "INC-005": {
+          "final": 0.7368,
+          "reranker": null,
+          "semantic": 0.5527,
+          "keyword": null
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.4805,
+          "keyword": null
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5763,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "LOW",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only, time_window:13:xx), but DEVIATES on (account, data_category).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only), but DEVIATES on (account, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": "The historical memories provided are explicitly marked as 'Curated synthetic seed' with 'no exact entity string match'. The recalled incidents involve different accounts, applications, and threat vectors (e.g., AI chatbot abuse, vendor OAuth scope changes, unauthorized behavioral health access) that do not align with the current alert's context of a physician accessing scheduled consults. Therefore, the historical context does not alter the risk assessment from the alert-only inspection, which indicates a low-risk, legitimate access event."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-440",
+      "surface": "OUTBOUND_API",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-009",
+        "INC-005",
+        "INC-001",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-009": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5722,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.8421,
+          "reranker": null,
+          "semantic": 0.5589,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.6842,
+          "reranker": null,
+          "semantic": 0.6046,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6575,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.9231,
+          "reranker": null,
+          "semantic": 0.5367,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, time_window:02:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:02:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [
+          "INC-009",
+          "INC-005",
+          "INC-001"
+        ],
+        "what_memory_changed": "The behavioural deviation analysis highlighted medium\u2011severity shifts in data category (Encounter) and time window (02:xx vs prior 10:xx/15:xx/09:xx), raising the risk assessment beyond the baseline rule flags."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-010",
+      "surface": "CHATBOT_AI",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-009",
+        "INC-005",
+        "INC-001",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-009": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.7811,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.5789,
+          "reranker": null,
+          "semantic": 0.5673,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.4737,
+          "reranker": null,
+          "semantic": 0.5913,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6182,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5686,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "HIGH",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (time_window:17:xx), but DEVIATES on (account, destination, data_category).",
+        "Matches prior FALSE_POSITIVE INC-012 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (account:vendor.welltrack, app:WellTrack-Bot, destination:api.welltrack-bot.io, phi_types:lab results), but DEVIATES on (data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-144",
+      "surface": "EHR_DB",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-001",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6087,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.9474,
+          "reranker": null,
+          "semantic": 0.6524,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.8947,
+          "reranker": null,
+          "semantic": 0.5598,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5109,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.9231,
+          "reranker": null,
+          "semantic": 0.5659,
+          "keyword": 0.7581
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (phi_types:diagnosis), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (phi_types:diagnosis), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (time_window:01:xx), but DEVIATES on (account, destination, data_category).",
+        "Matches prior FALSE_POSITIVE INC-014 on (time_window:01:xx), but DEVIATES on (account, destination, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-263",
+      "surface": "IAM",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-001",
+        "INC-009",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6133,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.8947,
+          "reranker": null,
+          "semantic": 0.6795,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.6842,
+          "reranker": null,
+          "semantic": 0.5517,
+          "keyword": null
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.4944,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.7692,
+          "reranker": null,
+          "semantic": 0.5639,
+          "keyword": 0.7581
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "HIGH",
+      "hindsight": "HIGH",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (time_window:05:xx), but DEVIATES on (account, destination, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [
+          "INC-001",
+          "INC-005",
+          "INC-009"
+        ],
+        "what_memory_changed": "The current alert shows a HIGH severity deviation from historical CONFIRMED_THREAT patterns (INC-001, INC-005) by introducing an external destination ('collector-iam-001.example') where prior incidents had zero external egress. This external egress combined with off-hours access and PHI access elevates the risk from a potential internal misuse to a potential external exfiltration or compromise, requiring higher scrutiny than a routine internal access alert."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-011",
+      "surface": "OUTBOUND_API",
+      "label": "confirmed_threat",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-009",
+        "INC-005",
+        "INC-001",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-009": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.8067,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.5789,
+          "reranker": null,
+          "semantic": 0.6053,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.5263,
+          "reranker": null,
+          "semantic": 0.5863,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.4865,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5578,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "HIGH",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (account:vendor.welltrack, app:WellTrack-Bot), but DEVIATES on (destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (context), but DEVIATES on (account, destination, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-014 on (context), but DEVIATES on (account, destination, data_category, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-082",
+      "surface": "CHATBOT_AI",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-009",
+        "INC-005",
+        "INC-012",
+        "INC-014"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6184,
+          "keyword": null
+        },
+        "INC-009": {
+          "final": 0.6316,
+          "reranker": null,
+          "semantic": 0.6779,
+          "keyword": null
+        },
+        "INC-005": {
+          "final": 0.4737,
+          "reranker": null,
+          "semantic": 0.577,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5811,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 0.9231,
+          "reranker": null,
+          "semantic": 0.7159,
+          "keyword": 1.0
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category).",
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only, phi_types:diagnosis), but DEVIATES on (account, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only, phi_types:diagnosis), but DEVIATES on (account, time_window)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [
+          "INC-001",
+          "INC-005",
+          "INC-009"
+        ],
+        "what_memory_changed": "The recall of confirmed threat incidents INC-001 and INC-005 with overlapping phi_types:diagnosis, combined with the behavioural deviation indicating expanded data categories to diagnosis, elevated the risk assessment from low to medium."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-021",
+      "surface": "EHR_DB",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-005",
+        "INC-009",
+        "INC-001",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-005": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5444,
+          "keyword": null
+        },
+        "INC-009": {
+          "final": 0.9474,
+          "reranker": null,
+          "semantic": 0.5043,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.7895,
+          "reranker": null,
+          "semantic": 0.5629,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.8879,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.5385,
+          "reranker": null,
+          "semantic": 0.4934,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": true,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [],
+        "what_memory_changed": null
+      },
+      "errors": [
+        "Groq request or output failed (RuntimeError)."
+      ]
+    },
+    {
+      "alert_id": "INC-323",
+      "surface": "IAM",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-001",
+        "INC-005",
+        "INC-009",
+        "INC-012",
+        "INC-014"
+      ],
+      "recall_scores": {
+        "INC-001": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.6198,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.8421,
+          "reranker": null,
+          "semantic": 0.5821,
+          "keyword": 1.0
+        },
+        "INC-009": {
+          "final": 0.7895,
+          "reranker": null,
+          "semantic": 0.5385,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5822,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 0.6154,
+          "reranker": null,
+          "semantic": 0.6623,
+          "keyword": 1.0
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "LOW",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "de-escalated",
+        "newly_linked_incidents": [],
+        "what_memory_changed": "The recall of INC-012 (FALSE_POSITIVE) provided a precedent for routine off-hours clinical/administrative activity being flagged by bulk access and off-hours rules. However, the current alert involves a different application (IAM vs EHR) and account type (Clinician vs ER Attending), so the specific context of INC-012 does not directly apply, but it supports the general likelihood of a false positive for routine off-hours tasks. The CONFIRMED_THREAT incidents (INC-001, INC-005, INC-009) were evaluated and found to have no entity overlap (account, app, or domain) with the current alert, thus they do not elevate the risk."
+      },
+      "errors": []
+    },
+    {
+      "alert_id": "INC-441",
+      "surface": "OUTBOUND_API",
+      "label": "confirmed_false_positive",
+      "backend": "hindsight_cloud",
+      "recalled_ids": [
+        "INC-009",
+        "INC-001",
+        "INC-005",
+        "INC-014",
+        "INC-012"
+      ],
+      "recall_scores": {
+        "INC-009": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.57,
+          "keyword": 1.0
+        },
+        "INC-001": {
+          "final": 0.8947,
+          "reranker": null,
+          "semantic": 0.5978,
+          "keyword": 1.0
+        },
+        "INC-005": {
+          "final": 0.7368,
+          "reranker": null,
+          "semantic": 0.5694,
+          "keyword": 1.0
+        },
+        "INC-014": {
+          "final": 1.0,
+          "reranker": null,
+          "semantic": 0.5414,
+          "keyword": 1.0
+        },
+        "INC-012": {
+          "final": 0.8462,
+          "reranker": null,
+          "semantic": 0.5267,
+          "keyword": null
+        }
+      },
+      "expected_chain_seed_hit": null,
+      "stateless": "MEDIUM",
+      "hindsight": "MEDIUM",
+      "evidence_consistency": {
+        "linked_ids_grounded": true,
+        "stateless_isolated": true,
+        "hindsight_provenance_present": true,
+        "advisory_only_safe": true,
+        "mitre_atlas_scoped": true,
+        "all_passed": true
+      },
+      "behavioural_deviations": [
+        "Matches prior CONFIRMED_THREAT INC-001 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-005 on (destination:internal_only), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior CONFIRMED_THREAT INC-009 on (context), but DEVIATES on (account, data_category, time_window).",
+        "Matches prior FALSE_POSITIVE INC-012 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category).",
+        "Matches prior FALSE_POSITIVE INC-014 on (destination:internal_only, time_window:03:xx), but DEVIATES on (account, data_category)."
+      ],
+      "difference": {
+        "risk_direction": "unchanged",
+        "newly_linked_incidents": [
+          "INC-009",
+          "INC-001",
+          "INC-005"
+        ],
+        "what_memory_changed": "The inclusion of historical confirmed threat incidents (INC-009, INC-001, INC-005) and behavioural deviations indicating expanded PHI categories and off\u2011hour activity increased the risk assessment from low to medium."
+      },
+      "errors": []
+    }
+  ],
+  "generated_at": "2026-12-18T13:58:32.120809+00:00"
 }

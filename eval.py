@@ -249,6 +249,13 @@ def run_benchmark(use_live_apis: bool = False, limit: int = 24, delay_seconds: f
                 anti_whitelist_total = 0
                 anti_whitelist_safe = 0
 
+                recall_score_totals: Dict[str, List[float]] = {
+                    "final": [],
+                    "semantic": [],
+                    "keyword": [],
+                    "reranker": [],
+                }
+
                 for a in held:
                     flags = run_deterministic_checks(a)
                     recalled, backend = memory.recall_related(a)
@@ -277,6 +284,16 @@ def run_benchmark(use_live_apis: bool = False, limit: int = 24, delay_seconds: f
                         time.sleep(delay_seconds)
 
                     recalled_ids = [m.incident_id for m in recalled]
+                    case_scores: Dict[str, Dict[str, Any]] = {}
+                    for exp in explanations:
+                        iid = str(exp.get("incident_id") or "")
+                        sc = exp.get("score_breakdown") or exp.get("scores") or {}
+                        if iid and isinstance(sc, dict):
+                            case_scores[iid] = sc
+                            for k in ("final", "semantic", "keyword", "reranker"):
+                                val = sc.get(k)
+                                if isinstance(val, (int, float)):
+                                    recall_score_totals[k].append(float(val))
                     expected_seeds = seed_by_chain.get(a.attack_chain_id or "", set())
                     chain_hit: Any = None
                     if expected_seeds:
@@ -315,6 +332,7 @@ def run_benchmark(use_live_apis: bool = False, limit: int = 24, delay_seconds: f
                             "label": a.metadata["expected_label"],
                             "backend": backend,
                             "recalled_ids": recalled_ids,
+                            "recall_scores": case_scores,
                             "expected_chain_seed_hit": chain_hit,
                             "stateless": baseline.risk_level.value,
                             "hindsight": assisted.risk_level.value,
@@ -361,6 +379,10 @@ def run_benchmark(use_live_apis: bool = False, limit: int = 24, delay_seconds: f
                         "chain_linked_alerts_evaluated": chain_eval_total,
                         "relevant_seed_recalled": chain_recall_hits,
                         "hit_rate": round(chain_recall_hits / chain_eval_total, 4) if chain_eval_total else None,
+                    },
+                    "recall_score_summary": {
+                        k: (round(sum(vals) / len(vals), 4) if vals else None)
+                        for k, vals in recall_score_totals.items()
                     },
                     "evidence_consistency": {
                         "total_evaluated": len(rows),
