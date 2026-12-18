@@ -868,9 +868,19 @@ class ThreatMindService:
             "hindsight": hindsight_report.model_dump(mode="json") if hindsight_report is not None else None,
             "comparison": comparison,
             "recalled_memories": [m.model_dump(mode="json") for m in recalled_memories],
+            "threat_memories": [
+                m.model_dump(mode="json") for m in recalled_memories
+                if m.analyst_verdict == VerdictType.CONFIRMED_THREAT
+            ],
+            "routine_memories": [
+                m.model_dump(mode="json") for m in recalled_memories
+                if m.analyst_verdict == VerdictType.FALSE_POSITIVE
+            ],
             "recall_explanations": recall_explanations,
             "workflow_comparisons": workflow_comparisons,
             "recall_metadata": recall_meta,
+            "memory_efficiency": self.memory.efficiency_stats() if hasattr(self.memory, "efficiency_stats") else {},
+            "agent_usage": getattr(self.agent, "last_usage", {}),
             "attribution_breakdown": attribution_breakdown,
             "memory_backend": memory_backend,
             "memory_is_live_hindsight": memory_is_live,

@@ -1,0 +1,254 @@
+{
+  "generated_at": "2026-12-18T17:13:56.393500+00:00",
+  "seed": 42,
+  "split": "all_100",
+  "live_apis_used": false,
+  "cases_total": 100,
+  "stateless": {
+    "mode": "stateless",
+    "split": "all_100",
+    "live_apis_used": false,
+    "cases_executed": 100,
+    "classification": {
+      "total": 100,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 0,
+        "tn": 50,
+        "fn": 0
+      }
+    },
+    "retrieval_and_safety": {
+      "recall_relevance_rate": 0.0,
+      "correct_historical_retrieval": "0/0",
+      "verdict_filtering_accuracy": 0.0,
+      "behavioural_deviation_detection_rate": 0.0,
+      "non_auto_whitelist_rate": 1.0,
+      "evidence_traceability_rate": 1.0
+    },
+    "experimental_mcs": {
+      "score": 0.0,
+      "formula": "0.30*recall_relevance + 0.25*deviation_detection + 0.25*non_auto_whitelist + 0.20*evidence_traceability",
+      "limitation": "Experimental composite metric; measures observable retrieval/safety coverage, not an established industry standard."
+    },
+    "efficiency": {
+      "latency": {
+        "mean_ms": 0.035,
+        "median_ms": 0.032,
+        "p95_ms": 0.044
+      },
+      "groq_calls_total": 0,
+      "groq_calls_per_case": 0.0,
+      "hindsight_calls_total": 0,
+      "hindsight_calls_per_case": 0.0,
+      "cloud_recall_calls": 0,
+      "input_tokens_total": 0,
+      "output_tokens_total": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "cache_hit_rate": 0.0
+    },
+    "integrity_checks": {
+      "duplicate_retain_suppressed": true,
+      "changed_verdict_updated": false,
+      "stale_cache_invalidated": false,
+      "future_leakage_count": 0,
+      "unauthorized_data_exposure_count": 0
+    },
+    "failed_count": 0,
+    "failed_cases": []
+  },
+  "hindsight_no_cache": {
+    "mode": "hindsight_no_cache",
+    "split": "all_100",
+    "live_apis_used": false,
+    "cases_executed": 100,
+    "classification": {
+      "total": 100,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 0,
+        "tn": 50,
+        "fn": 0
+      }
+    },
+    "retrieval_and_safety": {
+      "recall_relevance_rate": 0.9474,
+      "correct_historical_retrieval": "90/95",
+      "verdict_filtering_accuracy": 1.0,
+      "behavioural_deviation_detection_rate": 1.0,
+      "non_auto_whitelist_rate": 1.0,
+      "evidence_traceability_rate": 1.0
+    },
+    "experimental_mcs": {
+      "score": 0.9842,
+      "formula": "0.30*recall_relevance + 0.25*deviation_detection + 0.25*non_auto_whitelist + 0.20*evidence_traceability",
+      "limitation": "Experimental composite metric; measures observable retrieval/safety coverage, not an established industry standard."
+    },
+    "efficiency": {
+      "latency": {
+        "mean_ms": 6.489,
+        "median_ms": 6.214,
+        "p95_ms": 8.119
+      },
+      "groq_calls_total": 0,
+      "groq_calls_per_case": 0.0,
+      "hindsight_calls_total": 200,
+      "hindsight_calls_per_case": 2.0,
+      "cloud_recall_calls": 0,
+      "input_tokens_total": 0,
+      "output_tokens_total": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "cache_hit_rate": 0.0
+    },
+    "integrity_checks": {
+      "duplicate_retain_suppressed": true,
+      "changed_verdict_updated": false,
+      "stale_cache_invalidated": false,
+      "future_leakage_count": 0,
+      "unauthorized_data_exposure_count": 0
+    },
+    "failed_count": 0,
+    "failed_cases": []
+  },
+  "hindsight_with_cache": {
+    "mode": "hindsight_with_cache",
+    "split": "all_100",
+    "live_apis_used": false,
+    "cases_executed": 100,
+    "classification": {
+      "total": 100,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 0,
+        "tn": 50,
+        "fn": 0
+      }
+    },
+    "retrieval_and_safety": {
+      "recall_relevance_rate": 0.9474,
+      "correct_historical_retrieval": "90/95",
+      "verdict_filtering_accuracy": 1.0,
+      "behavioural_deviation_detection_rate": 1.0,
+      "non_auto_whitelist_rate": 1.0,
+      "evidence_traceability_rate": 1.0
+    },
+    "experimental_mcs": {
+      "score": 0.9842,
+      "formula": "0.30*recall_relevance + 0.25*deviation_detection + 0.25*non_auto_whitelist + 0.20*evidence_traceability",
+      "limitation": "Experimental composite metric; measures observable retrieval/safety coverage, not an established industry standard."
+    },
+    "efficiency": {
+      "latency": {
+        "mean_ms": 6.59,
+        "median_ms": 6.469,
+        "p95_ms": 7.791
+      },
+      "groq_calls_total": 0,
+      "groq_calls_per_case": 0.0,
+      "hindsight_calls_total": 202,
+      "hindsight_calls_per_case": 2.02,
+      "cloud_recall_calls": 0,
+      "input_tokens_total": 0,
+      "output_tokens_total": 0,
+      "cache_hits": 21,
+      "cache_misses": 101,
+      "cache_hit_rate": 0.172
+    },
+    "integrity_checks": {
+      "duplicate_retain_suppressed": true,
+      "changed_verdict_updated": true,
+      "stale_cache_invalidated": true,
+      "future_leakage_count": 0,
+      "unauthorized_data_exposure_count": 0
+    },
+    "failed_count": 0,
+    "failed_cases": []
+  },
+  "hindsight_unsplit": {
+    "mode": "hindsight_unsplit",
+    "split": "all_100",
+    "live_apis_used": false,
+    "cases_executed": 100,
+    "classification": {
+      "total": 100,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "confusion_matrix": {
+        "tp": 50,
+        "fp": 0,
+        "tn": 50,
+        "fn": 0
+      }
+    },
+    "retrieval_and_safety": {
+      "recall_relevance_rate": 0.9474,
+      "correct_historical_retrieval": "90/95",
+      "verdict_filtering_accuracy": 1.0,
+      "behavioural_deviation_detection_rate": 1.0,
+      "non_auto_whitelist_rate": 1.0,
+      "evidence_traceability_rate": 1.0
+    },
+    "experimental_mcs": {
+      "score": 0.9842,
+      "formula": "0.30*recall_relevance + 0.25*deviation_detection + 0.25*non_auto_whitelist + 0.20*evidence_traceability",
+      "limitation": "Experimental composite metric; measures observable retrieval/safety coverage, not an established industry standard."
+    },
+    "efficiency": {
+      "latency": {
+        "mean_ms": 5.108,
+        "median_ms": 4.885,
+        "p95_ms": 6.501
+      },
+      "groq_calls_total": 0,
+      "groq_calls_per_case": 0.0,
+      "hindsight_calls_total": 100,
+      "hindsight_calls_per_case": 1.0,
+      "cloud_recall_calls": 0,
+      "input_tokens_total": 0,
+      "output_tokens_total": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "cache_hit_rate": 0.0
+    },
+    "integrity_checks": {
+      "duplicate_retain_suppressed": true,
+      "changed_verdict_updated": false,
+      "stale_cache_invalidated": false,
+      "future_leakage_count": 0,
+      "unauthorized_data_exposure_count": 0
+    },
+    "failed_count": 0,
+    "failed_cases": []
+  },
+  "memory_impact_vs_stateless": {
+    "helped_count": 0,
+    "hurt_count": 0,
+    "unchanged_count": 100,
+    "helped_case_ids": [],
+    "hurt_case_ids": []
+  }
+}

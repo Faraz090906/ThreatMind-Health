@@ -125,15 +125,28 @@ Existing SOC routes (`/api/health`, `/api/dashboard`, `/api/alerts`, `/api/inves
 
 ---
 
-## 4. Testing & Live Smoke Verification
+## 4. Testing, Vast Database & 100-Case Evaluation
+
+### Where the Hospital Databases & Catalog Live
+- **Tracked Vast Synthetic Catalog:** [data/hospital_catalog.json](file:///c:/Users/pshar/Documents/Hackathon/ThreatMind-Health/data/hospital_catalog.json) (14 departments, 24 versioned role-classified hospital documents, 42 authoritative synthetic inventory items, 10 guidelines, 6 partner integrations; automatically loaded into SQLite on startup by `HospitalService`).
+- **Synthetic SOC Security Dataset:** [data/incidents.json](file:///c:/Users/pshar/Documents/Hackathon/ThreatMind-Health/data/incidents.json) (500 validated alerts).
+- **100-Case Evaluation Manifest & Results:** [data/eval_100_manifest.json](file:///c:/Users/pshar/Documents/Hackathon/ThreatMind-Health/data/eval_100_manifest.json) (40 earlier historical seeds + 60 dev + 40 held-out cases) and [data/eval_100_results.json](file:///c:/Users/pshar/Documents/Hackathon/ThreatMind-Health/data/eval_100_results.json).
+- **Live Relational SQLite Runtime DB (gitignored):** `data/threatmind.db` — shared by `HospitalService` (24 relational hospital tables with foreign keys) and `ThreatMindService` (SOC alerts, reports, verdicts, Hindsight local mirror & versioned recall cache).
 
 ```powershell
-# Automated offline suite (mocks external APIs):
+# Seed vast synthetic hospital DB (50+ patients, all 9 roles, 14 depts, 24 docs, 42 inventory items):
+.\.venv\Scripts\python.exe -m scripts.seed_hospital_demo --db data/threatmind.db --scale vast --seed 42
+
+# Automated offline test suite (27 tests, external APIs mocked):
 .\.venv\Scripts\python.exe -m pytest -v
 
-# Explicit live Hindsight Cloud + Groq smoke test (keys via temporary process env only):
+# 100-case deterministic evaluation (dev / held_out / all):
+.\.venv\Scripts\python.exe eval_100.py --split all
+
+# Opt-in live Groq + Hindsight Cloud evaluation & smoke test (temporary env vars only):
 $env:HINDSIGHT_API_KEY="..."; $env:GROQ_API_KEY="..."
 .\.venv\Scripts\python.exe -m scripts.verify_live_integrations --live
+.\.venv\Scripts\python.exe eval_100.py --live --live-limit 6
 ```
 
 ---

@@ -19,7 +19,7 @@ from pydantic import BaseModel, ValidationError
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -1085,6 +1085,14 @@ async def hospital_ack_notification(request: Request) -> JSONResponse:
         return _error_response(exc)
 
 
+async def hospital_test_console(request: Request) -> HTMLResponse:
+    """Serve the standalone preliminary Hospital & Chatbot Test Console (separate from SOC React UI)."""
+    html_path = Path(__file__).resolve().parent / "static" / "hospital_test.html"
+    if not html_path.exists():
+        return HTMLResponse("<h1>Hospital test console not found</h1>", status_code=404)
+    return HTMLResponse(html_path.read_text(encoding="utf-8"))
+
+
 async def hospital_soc_audit(request: Request) -> JSONResponse:
     try:
         token = _extract_bearer_token(request)
@@ -1172,6 +1180,8 @@ routes = [
     Route("/api/hospital/notifications", hospital_my_notifications, methods=["GET"]),
     Route("/api/hospital/notifications/{notification_id}/acknowledge", hospital_ack_notification, methods=["POST"]),
     Route("/api/hospital/soc/audit", hospital_soc_audit, methods=["GET"]),
+    # Standalone preliminary Hospital & Chatbot test UI (keeps software team's SOC React frontend untouched)
+    Route("/hospital-test", hospital_test_console, methods=["GET"]),
 ]
 
 if FRONTEND_DIST.exists():

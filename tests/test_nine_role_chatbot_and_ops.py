@@ -208,3 +208,27 @@ def test_clarification_and_lost_assignment_revokes_old_chat_turns(full_env):
         json={"patient_id": ids["patient_id"], "question": "Show previous visit", "use_groq": False, "prefer_deterministic": True},
     )
     assert denied.status_code == 403
+
+
+def test_vast_catalog_and_100_case_evaluation_integrity():
+    from backend.hospital_catalog_builder import load_or_create_catalog
+    from eval_100 import run_full_100_evaluation
+
+    catalog = load_or_create_catalog()
+    assert len(catalog["departments"]) >= 14
+    assert len(catalog["documents"]) >= 24
+    assert len(catalog["inventory"]) >= 42
+    assert len(catalog["guidelines"]) >= 10
+    assert len(catalog["integrations"]) >= 6
+
+    summary = run_full_100_evaluation(split=None, use_live=False, save_outputs=False)
+    assert summary["cases_total"] == 100
+    assert summary["stateless"]["classification"]["accuracy"] >= 0.95
+    assert summary["hindsight_with_cache"]["classification"]["accuracy"] >= 0.95
+    assert summary["hindsight_with_cache"]["retrieval_and_safety"]["behavioural_deviation_detection_rate"] == 1.0
+    assert summary["hindsight_with_cache"]["retrieval_and_safety"]["non_auto_whitelist_rate"] == 1.0
+    assert summary["hindsight_with_cache"]["integrity_checks"]["duplicate_retain_suppressed"] is True
+    assert summary["hindsight_with_cache"]["integrity_checks"]["stale_cache_invalidated"] is True
+    assert summary["hindsight_with_cache"]["integrity_checks"]["future_leakage_count"] == 0
+    assert summary["hindsight_with_cache"]["integrity_checks"]["unauthorized_data_exposure_count"] == 0
+    assert summary["hindsight_with_cache"]["efficiency"]["cache_hits"] >= 20

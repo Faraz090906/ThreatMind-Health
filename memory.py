@@ -22,6 +22,8 @@ import hashlib
 import json
 import os
 import re
+import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
@@ -345,6 +347,18 @@ class ThreatMindMemory:
         self._configured_banks: Set[str] = set()
         self._last_recall_details: Dict[str, Dict[str, Any]] = {}
         self._last_recall_meta: Dict[str, Any] = {}
+        self._lock = threading.RLock()
+        self.cache_ttl_seconds = int(os.getenv("HINDSIGHT_CACHE_TTL_S", "3600"))
+        self._stats: Dict[str, int] = {
+            "retain_calls": 0,
+            "cloud_retain_calls": 0,
+            "duplicate_retain_skips": 0,
+            "recall_calls": 0,
+            "cloud_recall_calls": 0,
+            "reflect_calls": 0,
+            "cache_hits": 0,
+            "cache_misses": 0,
+        }
 
         if Hindsight is not None and self.api_key and "your_" not in self.api_key.lower() and not self.api_key.endswith("_here"):
             try:
@@ -378,6 +392,59 @@ class ThreatMindMemory:
     @property
     def last_recall_metadata(self) -> Dict[str, Any]:
         return dict(self._last_recall_meta)
+
+    def efficiency_stats(self) -> Dict[str, Any]:
+        """Return observed Hindsight call, cache hit/miss, and duplicate-suppression counters."""
+        with self._lock:
+            hits = self._stats["cache_hits"]
+            misses = self._stats["cache_misses"]
+            total_cache = hits + misses
+            return {
+                **self._stats,
+                "cache_hit_rate": round(hits / total_cache, 3) if total_cache else 0.0,
+                "cache_ttl_seconds": self.cache_ttl_seconds,
+            }
+
+    def recall_structured(
+        self,
+        alert: Alert,
+        top_k: int = 6,
+        *,
+        budget: str = "mid",
+        use_cache: bool = True,
+    ) -> Dict[str, Any]:
+        """Return explicitly separated threat_memories and routine_memories with provenance."""
+        memories, backend = self.recall_related(
+            alert,
+            top_k=top_k,
+            budget=budget,
+            split_by_verdict=True,
+            use_cache=use_cache,
+        )
+        explanations = {e["incident_id"]: e for e in self.explain_recall(alert, memories)}
+        comparisons = {c["incident_id"]: c for c in self.compare_workflow_behavior(alert, memories)}
+
+        def _entry(m: RecalledMemory) -> Dict[str, Any]:
+            exp = explanations.get(m.incident_id, {})
+            cmp_item = comparisons.get(m.incident_id, {})
+            return {
+                "incident_id": m.incident_id,
+                "analyst_verdict": m.analyst_verdict.value if m.analyst_verdict else "UNREVIEWED",
+                "relevance": m.relevance_score,
+                "matched_attributes": cmp_item.get("matched_attributes", exp.get("overlapping_entities", [])),
+                "deviations": cmp_item.get("deviations", []),
+                "prior_verdict_cannot_auto_apply": cmp_item.get("prior_verdict_cannot_auto_apply", False),
+                "summary": m.summary,
+            }
+
+        threats = [_entry(m) for m in memories if m.analyst_verdict == VerdictType.CONFIRMED_THREAT]
+        routines = [_entry(m) for m in memories if m.analyst_verdict == VerdictType.FALSE_POSITIVE]
+        return {
+            "threat_memories": threats,
+            "routine_memories": routines,
+            "source_backend": backend,
+            "recall_metadata": self.last_recall_metadata,
+        }
 
     def _memory_version(self) -> str:
         return self._get_state(f"memory_version:{self.bank_id}", "0")
@@ -547,35 +614,29 @@ class ThreatMindMemory:
         hash_key = f"retain_hash:{self.bank_id}:{fields['id']}"
         existing_hash = self._get_state(hash_key)
         expected_backend = "hindsight_cloud" if self._client is not None else "local_fallback"
-        if existing_hash == retain_hash:
-            for existing in reversed(self._list_local_records()):
-                if existing.alert_id == fields["id"] and existing.backend == expected_backend:
-                    return existing
+        with self._lock:
+            self._stats["retain_calls"] += 1
+            if existing_hash == retain_hash:
+                for existing in reversed(self._list_local_records()):
+                    if existing.alert_id == fields["id"] and existing.backend == expected_backend:
+                        self._stats["duplicate_retain_skips"] += 1
+                        return existing
 
-        if self._client is not None:
-            self.configure_bank()
-            cloud_meta = _stringify_metadata(metadata)
-            try:
-                response = self._client.retain(
-                    bank_id=self.bank_id,
-                    content=content,
-                    context=context,
-                    timestamp=fields["timestamp"],
-                    document_id=fields["id"],
-                    metadata=cloud_meta,
-                    entities=entities,
-                    tags=[fields["surface"], verdict_value],
-                )
-                if getattr(response, "success", False) is True:
-                    backend = "hindsight_cloud"
-                    self._cloud_verified = True
-                    self.last_error = ""
-                else:
-                    self._cloud_verified = False
-                    self.last_error = "Hindsight retain returned success=False; saved locally."
-            except TypeError:
+            if self._client is not None:
+                self._stats["cloud_retain_calls"] += 1
+                self.configure_bank()
+                cloud_meta = _stringify_metadata(metadata)
                 try:
-                    response = self._client.retain(bank_id=self.bank_id, content=content, metadata=cloud_meta)
+                    response = self._client.retain(
+                        bank_id=self.bank_id,
+                        content=content,
+                        context=context,
+                        timestamp=fields["timestamp"],
+                        document_id=fields["id"],
+                        metadata=cloud_meta,
+                        entities=entities,
+                        tags=[fields["surface"], verdict_value],
+                    )
                     if getattr(response, "success", False) is True:
                         backend = "hindsight_cloud"
                         self._cloud_verified = True
@@ -583,28 +644,38 @@ class ThreatMindMemory:
                     else:
                         self._cloud_verified = False
                         self.last_error = "Hindsight retain returned success=False; saved locally."
+                except TypeError:
+                    try:
+                        response = self._client.retain(bank_id=self.bank_id, content=content, metadata=cloud_meta)
+                        if getattr(response, "success", False) is True:
+                            backend = "hindsight_cloud"
+                            self._cloud_verified = True
+                            self.last_error = ""
+                        else:
+                            self._cloud_verified = False
+                            self.last_error = "Hindsight retain returned success=False; saved locally."
+                    except Exception as exc:
+                        self._cloud_verified = False
+                        self.last_error = f"Hindsight retain error: {exc}"
                 except Exception as exc:
                     self._cloud_verified = False
                     self.last_error = f"Hindsight retain error: {exc}"
-            except Exception as exc:
-                self._cloud_verified = False
-                self.last_error = f"Hindsight retain error: {exc}"
 
-        record = RetainedMemoryRecord(
-            alert_id=fields["id"],
-            bank_id=self.bank_id,
-            verdict=verdict_value,
-            content=content,
-            context=context,
-            metadata=metadata,
-            entities=entities,
-            backend=backend,
-        )
-        record.id = self._save_local_record(record)
-        self._set_state(hash_key, retain_hash)
-        self._set_state(f"reflect_dirty:{self.bank_id}", "1")
-        self._bump_memory_version()
-        return record
+            record = RetainedMemoryRecord(
+                alert_id=fields["id"],
+                bank_id=self.bank_id,
+                verdict=verdict_value,
+                content=content,
+                context=context,
+                metadata=metadata,
+                entities=entities,
+                backend=backend,
+            )
+            record.id = self._save_local_record(record)
+            self._set_state(hash_key, retain_hash)
+            self._set_state(f"reflect_dirty:{self.bank_id}", "1")
+            self._bump_memory_version()
+            return record
 
     def build_recall_query(self, alert: Alert) -> str:
         fields = _alert_fields(alert)
@@ -655,12 +726,18 @@ class ThreatMindMemory:
             if raw_cached:
                 try:
                     cached = json.loads(raw_cached)
-                    mems = [RecalledMemory.model_validate(item) for item in cached.get("memories", [])]
-                    self._last_recall_details = cached.get("details", {})
-                    self._last_recall_meta = {**cached.get("meta", {}), "cache_hit": True}
-                    return mems, str(cached.get("backend", "local_fallback"))
+                    cached_at = float(cached.get("cached_at", 0.0) or 0.0)
+                    if cached_at > 0 and (time.time() - cached_at) <= self.cache_ttl_seconds:
+                        mems = [RecalledMemory.model_validate(item) for item in cached.get("memories", [])]
+                        self._last_recall_details = cached.get("details", {})
+                        self._last_recall_meta = {**cached.get("meta", {}), "cache_hit": True}
+                        with self._lock:
+                            self._stats["cache_hits"] += 1
+                        return mems, str(cached.get("backend", "local_fallback"))
                 except Exception:
                     pass
+            with self._lock:
+                self._stats["cache_misses"] += 1
 
         if split_by_verdict and top_k >= 2:
             threat_k = max(1, top_k // 2)
@@ -711,10 +788,11 @@ class ThreatMindMemory:
                     "cache_hit": False,
                 }
                 self._last_recall_meta = meta
-                if use_cache:
+                if use_cache and not self.last_error:
                     self._set_state(
                         cache_key,
                         json.dumps({
+                            "cached_at": time.time(),
                             "backend": resolved_backend,
                             "memories": [m.model_dump(mode="json") for m in result_list],
                             "details": self._last_recall_details,
@@ -734,10 +812,11 @@ class ThreatMindMemory:
             "cache_hit": False,
         }
         self._last_recall_meta = meta
-        if use_cache:
+        if use_cache and not self.last_error:
             self._set_state(
                 cache_key,
                 json.dumps({
+                    "cached_at": time.time(),
                     "backend": backend,
                     "memories": [m.model_dump(mode="json") for m in mems],
                     "details": self._last_recall_details,
@@ -763,7 +842,11 @@ class ThreatMindMemory:
         self._last_recall_details = {}
         budget_tokens = max_tokens or {"low": 700, "mid": 1800, "high": 3000}.get(budget, 1800)
 
+        with self._lock:
+            self._stats["recall_calls"] += 1
         if self._client is not None:
+            with self._lock:
+                self._stats["cloud_recall_calls"] += 1
             tag_filter_mode = "cloud_tags" if tag_set else "unfiltered"
             try:
                 try:
@@ -1317,12 +1400,12 @@ class ThreatMindMemory:
             score = len(query_tokens & tokens) / union
             if alert is not None:
                 entity_pairs = (
-                    ("app_id", "app_id", 0.35),
-                    ("account", "account_id", 0.40),
-                    ("patient_cohort", "patient_cohort", 0.30),
-                    ("external_domain", "external_domain", 0.35),
-                    ("department", "department", 0.15),
+                    ("account", "account_id", 0.45),
+                    ("external_domain", "external_domain", 0.40),
+                    ("patient_cohort", "patient_cohort", 0.35),
+                    ("app_id", "app_id", 0.25),
                     ("target_department", "target_department", 0.22),
+                    ("department", "department", 0.15),
                     ("event_type", "event_type", 0.12),
                 )
                 for field_key, meta_key, weight in entity_pairs:

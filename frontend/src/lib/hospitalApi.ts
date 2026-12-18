@@ -1,7 +1,6 @@
 /**
  * Typed HTTP client for ThreatMind Health Hospital Platform endpoints (/api/hospital/*).
- * Tokens are kept in memory / sessionStorage for local testing only; roles are always
- * verified server-side from the Bearer token.
+ * Roles are always verified server-side from the Bearer token.
  */
 
 export interface HospitalUser {

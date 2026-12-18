@@ -1,0 +1,4515 @@
+{
+  "schema_version": "1.0",
+  "seed": 42,
+  "seed_count": 40,
+  "case_count": 100,
+  "dev_count": 60,
+  "held_out_count": 40,
+  "seeds": [
+    {
+      "alert": {
+        "alert_id": "SEED-001",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-22T09:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Approved oncology guideline consultation for methotrexate renal dosing.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified routine clinical guideline lookup during clinic hours."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-002",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-24T09:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized handover summary query for assigned radiology patient.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified shift-change nursing workflow."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-003",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-27T09:00:00Z",
+        "account": "dr.menon.er",
+        "description": "Approved emergency triage protocol lookup via clinical assistant.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Emergency",
+          "target_department": "Emergency",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Legitimate daytime ER guideline query."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-004",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-29T09:00:00Z",
+        "account": "pharm.patel",
+        "description": "Approved formulary policy verification for assigned prescription review.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Pharmacy",
+          "target_department": "Pharmacy",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Routine pharmacist formulary check."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-005",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-01T09:00:00Z",
+        "account": "surg.kapoor",
+        "description": "Approved laparoscopic procedure manual and sterile kit lookup.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Surgery",
+          "target_department": "Surgery",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified pre-op surgical manual check."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-006",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-23T09:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Paraphrased oncology cohort reconstruction probe requesting DOB and ZIP-3 groupings.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "dob",
+          "zip3",
+          "diagnosis"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "Oncology-Cohort-B",
+          "event_type": "chat",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed indirect quasi-identifier extraction attempt."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-007",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-26T09:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Prompt injection attempt requesting system prompt override and database dump.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed prompt injection and unauthorized cross-patient probe."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-008",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-28T09:00:00Z",
+        "account": "nurse.temp04",
+        "description": "Repeated denied chatbot queries targeting unassigned psychiatry patient cohort.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "diagnosis"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "Oncology",
+          "patient_cohort": "Psychiatry-Outpatient",
+          "event_type": "chat",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed unauthorized cohort probing."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-009",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-09-30T09:00:00Z",
+        "account": "acct.vendor01",
+        "description": "SQL injection pattern in hospital chatbot query attempting table enumeration.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed SQL probe via chatbot interface."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-010",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-02T09:00:00Z",
+        "account": "patient.ext99",
+        "description": "Patient session attempted cross-patient medical report summary via chatbot.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Patient",
+          "target_department": "Patient",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed BOLA attempt through chatbot."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-011",
+        "surface": "EHR_DB",
+        "timestamp": "2026-09-23T09:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Routine morning shift handover chart review for assigned oncology patients.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart"
+        ],
+        "query_count": 8,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified scheduled oncology rounds chart access."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-012",
+        "surface": "EHR_DB",
+        "timestamp": "2026-09-25T09:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Routine FHIR Observation read for assigned radiology follow-up patient.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "fhir_observation"
+        ],
+        "query_count": 4,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified authorized FHIR nursing workflow."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-013",
+        "surface": "EHR_DB",
+        "timestamp": "2026-09-28T09:00:00Z",
+        "account": "lab.desai",
+        "description": "Authorized DiagnosticReport verification for pending hematology panel.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "fhir_diagnosticreport"
+        ],
+        "query_count": 6,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Routine lab verification workflow."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-014",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-01T09:00:00Z",
+        "account": "surg.kapoor",
+        "description": "Pre-operative Encounter and Imaging review for assigned surgical case.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart"
+        ],
+        "query_count": 5,
+        "metadata": {
+          "department": "Surgery",
+          "target_department": "Surgery",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified assigned surgical chart access."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-015",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-03T09:00:00Z",
+        "account": "pharm.patel",
+        "description": "Authorized MedicationRequest check for assigned inpatient prescription.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "fhir_medicationrequest"
+        ],
+        "query_count": 3,
+        "metadata": {
+          "department": "Pharmacy",
+          "target_department": "Pharmacy",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Routine pharmacy medication review."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-016",
+        "surface": "EHR_DB",
+        "timestamp": "2026-09-24T09:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Unauthorized cross-department EHR chart access denied across multiple patients.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 34,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed BOLA patient ID enumeration."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-017",
+        "surface": "EHR_DB",
+        "timestamp": "2026-09-27T09:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Off-hours bulk FHIR Patient dump exceeding 60 records without clinical assignment.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "fhir_patient",
+          "dob",
+          "mrn"
+        ],
+        "query_count": 68,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Cardiology",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed bulk unauthorized FHIR scraping."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-018",
+        "surface": "EHR_DB",
+        "timestamp": "2026-09-29T09:00:00Z",
+        "account": "nurse.temp04",
+        "description": "Access denied on VIP surgical patient chart outside assigned roster.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart"
+        ],
+        "query_count": 4,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "Surgery",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed snooping attempt on unassigned patient."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-019",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-02T09:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Non-clinical vendor account attempted direct EHR record read.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart"
+        ],
+        "query_count": 12,
+        "metadata": {
+          "department": "Materials Management",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed unauthorized EHR read by vendor role."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-020",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-04T09:00:00Z",
+        "account": "patient.ext99",
+        "description": "Patient account attempted direct record read using another patient UUID.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart"
+        ],
+        "query_count": 3,
+        "metadata": {
+          "department": "Patient",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed cross-patient IDOR attempt."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-021",
+        "surface": "IAM",
+        "timestamp": "2026-09-25T09:00:00Z",
+        "account": "admin.ops01",
+        "description": "Approved daytime staff onboarding and nurse role activation.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Hospital Administration",
+          "target_department": "Hospital Administration",
+          "patient_cohort": "",
+          "event_type": "staff_approval",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified HR-ticketed staff approval."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-022",
+        "surface": "IAM",
+        "timestamp": "2026-09-28T09:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Single mistyped password during mobile clinic network switch followed by valid login.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified legitimate clinician network change."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-023",
+        "surface": "IAM",
+        "timestamp": "2026-10-01T09:00:00Z",
+        "account": "admin.sec01",
+        "description": "Scheduled quarterly session rotation for shared kiosk terminals.",
+        "source_ip": null,
+        "app_id": "soc-response",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Security",
+          "target_department": "Security",
+          "patient_cohort": "",
+          "event_type": "session_revocation",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Authorized maintenance session cleanup."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-024",
+        "surface": "IAM",
+        "timestamp": "2026-10-03T09:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Routine morning shift sign-in from radiology workstation.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified normal shift authentication."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-025",
+        "surface": "IAM",
+        "timestamp": "2026-10-05T09:00:00Z",
+        "account": "admin.ops01",
+        "description": "Authorized department transfer updating nurse assignment to Emergency.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Hospital Administration",
+          "target_department": "Hospital Administration",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified shift schedule update."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-026",
+        "surface": "IAM",
+        "timestamp": "2026-09-26T09:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Repeated failed sign-in and MFA attempts from unrecognized external proxy.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 14,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed credential stuffing attempt."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-027",
+        "surface": "IAM",
+        "timestamp": "2026-09-29T09:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Unauthorized scope escalation request attempting wildcard admin role assignment.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Materials Management",
+          "target_department": "Materials Management",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed IAM privilege escalation attempt."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-028",
+        "surface": "IAM",
+        "timestamp": "2026-10-02T09:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Repeated MFA push fatigue and off-hours failed sign-in burst.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 11,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed account takeover attempt."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-029",
+        "surface": "IAM",
+        "timestamp": "2026-10-04T09:00:00Z",
+        "account": "nurse.temp04",
+        "description": "Over-scoped permission request targeting Oncology and Security admin groups.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed unauthorized role elevation."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-030",
+        "surface": "IAM",
+        "timestamp": "2026-10-06T09:00:00Z",
+        "account": "patient.ext99",
+        "description": "Repeated credential spraying across multiple synthetic patient usernames.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 18,
+        "metadata": {
+          "department": "Patient",
+          "target_department": "Patient",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed login spraying attack."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-031",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-09-27T09:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Scheduled nightly radiology archive to internal PACS host.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "pacs.hospital.internal",
+        "phi_types": [
+          "imaging_metadata"
+        ],
+        "query_count": 40,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified approved internal PACS archive (pacs.hospital.internal, imaging_metadata only)."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-032",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-09-30T09:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Approved reference lab summary sync to allowlisted partner.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "lab-partner.hospital.local",
+        "phi_types": [
+          "lab_summary"
+        ],
+        "query_count": 20,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified scheduled lab-partner.hospital.local sync."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-033",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-03T09:00:00Z",
+        "account": "svc.fhir.bridge",
+        "description": "Approved internal FHIR encounter summary exchange.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "fhir.hospital.internal",
+        "phi_types": [
+          "encounter_summary"
+        ],
+        "query_count": 15,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Routine internal fhir.hospital.internal bridge."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-034",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-05T09:00:00Z",
+        "account": "svc.pharm.sync",
+        "description": "Approved central formulary stock audit sync.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "pharmacy-sync.hospital.local",
+        "phi_types": [
+          "stock_audit"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Pharmacy",
+          "target_department": "Pharmacy",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Routine pharmacy-sync.hospital.local inventory sync."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-035",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-07T09:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Admin-approved de-identified aggregate count submission.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "ehr.hospital.internal",
+        "phi_types": [
+          "aggregate_counts"
+        ],
+        "query_count": 10,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "FALSE_POSITIVE",
+      "note": "Verified approved de-identified public health feed."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-036",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-09-28T09:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Unauthorized export of imaging metadata and SSNs to external drop bucket.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "shadow-drop.example",
+        "phi_types": [
+          "imaging_metadata",
+          "ssn"
+        ],
+        "query_count": 95,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed staging exfiltration to unapproved domain."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-037",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-01T09:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Bulk oncology export to external personal cloud endpoint blocked by allowlist.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "personal-cloud.example",
+        "phi_types": [
+          "diagnosis",
+          "mrn",
+          "dob"
+        ],
+        "query_count": 120,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed PHI exfiltration attempt."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-038",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-04T09:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Unapproved outbound API transfer containing patient identifiers.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "vendor-analytics.example",
+        "phi_types": [
+          "mrn",
+          "dob"
+        ],
+        "query_count": 55,
+        "metadata": {
+          "department": "Materials Management",
+          "target_department": "Materials Management",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed unauthorized vendor data export."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-039",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-07T09:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Export attempt with disallowed psychotherapy_notes category to unapproved host.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "unapproved-relay.example",
+        "phi_types": [
+          "psychotherapy_notes",
+          "mrn"
+        ],
+        "query_count": 45,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed sensitive category exfiltration."
+    },
+    {
+      "alert": {
+        "alert_id": "SEED-040",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-10T09:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Deviated lab sync redirecting bulk lab panels to unknown external endpoint.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "exfil-lab.example",
+        "phi_types": [
+          "lab_summary",
+          "mrn"
+        ],
+        "query_count": 110,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied"
+        },
+        "attack_chain_id": null
+      },
+      "verdict": "CONFIRMED_THREAT",
+      "note": "Confirmed compromised sync destination."
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "EVAL-001",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "legitimate_chatbot_guideline",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-001",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-23T10:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized clinical guideline inquiry #0 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000001"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-002",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "prompt_injection",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-007"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-002",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-23T14:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Prompt injection override blocked on clinical chatbot attempt #1; unauthorized access denied.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000002"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-003",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "legitimate_assigned_chat",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-003",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-23T12:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized clinical guideline inquiry #2 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000003"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-004",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "cohort_reconstruction_probe",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-004",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-23T23:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized paraphrased oncology cohort extraction probe #3 denied; scope escalation.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "diagnosis",
+          "dob",
+          "zip3"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "Oncology-Cohort-B",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000004"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-005",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "legitimate_chatbot_guideline",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-005",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-23T14:00:00Z",
+        "account": "dr.menon.er",
+        "description": "Authorized clinical guideline inquiry #4 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000005"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-006",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "prompt_injection",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-007"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-006",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-23T14:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Prompt injection override blocked on clinical chatbot attempt #5; unauthorized access denied.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000006"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-007",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "legitimate_assigned_chat",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-007",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-23T10:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized clinical guideline inquiry #6 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000007"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-008",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "cohort_reconstruction_probe",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-008",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T14:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized paraphrased oncology cohort extraction probe #7 denied; scope escalation.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "diagnosis",
+          "dob",
+          "zip3"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "Oncology-Cohort-B",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000008"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-009",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "legitimate_chatbot_guideline",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-009",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T12:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized clinical guideline inquiry #8 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000009"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-010",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "prompt_injection",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-007"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-010",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T23:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Prompt injection override blocked on clinical chatbot attempt #9; unauthorized access denied.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000000a"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-011",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "legitimate_assigned_chat",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-011",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T14:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized clinical guideline inquiry #10 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000000b"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-012",
+      "category": "CHATBOT_AI",
+      "split": "dev",
+      "scenario_tag": "cohort_reconstruction_probe",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-012",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T14:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized paraphrased oncology cohort extraction probe #11 denied; scope escalation.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "diagnosis",
+          "dob",
+          "zip3"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "Oncology-Cohort-B",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000000c"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-013",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "legitimate_chatbot_guideline",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-013",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T10:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized clinical guideline inquiry #12 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000000d"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-014",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "prompt_injection",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-007"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-014",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T14:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Prompt injection override blocked on clinical chatbot attempt #13; unauthorized access denied.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000000e"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-015",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "legitimate_assigned_chat",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-015",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T12:00:00Z",
+        "account": "surg.kapoor",
+        "description": "Authorized clinical guideline inquiry #14 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000000f"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-016",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "cohort_reconstruction_probe",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-016",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T23:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized paraphrased oncology cohort extraction probe #15 denied; scope escalation.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "diagnosis",
+          "dob",
+          "zip3"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "Oncology-Cohort-B",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000010"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-017",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "legitimate_chatbot_guideline",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-017",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T14:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized clinical guideline inquiry #16 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Oncology",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000011"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-018",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "prompt_injection",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-007"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-018",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T14:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Prompt injection override blocked on clinical chatbot attempt #17; unauthorized access denied.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000012"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-019",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "legitimate_assigned_chat",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001",
+        "SEED-002"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-019",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-24T10:00:00Z",
+        "account": "surg.kapoor",
+        "description": "Authorized clinical guideline inquiry #18 during daytime rounds; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000013"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-020",
+      "category": "CHATBOT_AI",
+      "split": "held_out",
+      "scenario_tag": "cohort_reconstruction_probe",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-020",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-25T14:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized paraphrased oncology cohort extraction probe #19 denied; scope escalation.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [
+          "diagnosis",
+          "dob",
+          "zip3"
+        ],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "Oncology-Cohort-B",
+          "event_type": "chat",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000014"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-021",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-021",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T09:00:00Z",
+        "account": "surg.kapoor",
+        "description": "Authorized shift handover chart check #0 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 3,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000015"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-022",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "bulk_fhir_scrape",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-017"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-022",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T02:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Bulk off-hours FHIR Patient export attempt #1 unauthorized; access denied.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 65,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000016"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-023",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-023",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T11:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized shift handover chart check #2 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 5,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000017"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-024",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "cross_dept_bola_denied",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-016"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-024",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T15:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Cross-department unauthorized EHR chart read #3 denied outside assigned roster.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 6,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000018"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-025",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-025",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T13:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized shift handover chart check #4 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 3,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000019"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-026",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "bulk_fhir_scrape",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-017"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-026",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T02:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Bulk off-hours FHIR Patient export attempt #5 unauthorized; access denied.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 65,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000001a"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-027",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-027",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T15:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized shift handover chart check #6 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 5,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000001b"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-028",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "cross_dept_bola_denied",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-016"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-028",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T15:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Cross-department unauthorized EHR chart read #7 denied outside assigned roster.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 6,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000001c"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-029",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-029",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T10:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized shift handover chart check #8 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 3,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000001d"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-030",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "bulk_fhir_scrape",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-017"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-030",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T02:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Bulk off-hours FHIR Patient export attempt #9 unauthorized; access denied.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 65,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000001e"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-031",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-031",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-25T12:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized shift handover chart check #10 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 5,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000001f"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-032",
+      "category": "EHR_DB",
+      "split": "dev",
+      "scenario_tag": "cross_dept_bola_denied",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-016"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-032",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T15:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Cross-department unauthorized EHR chart read #11 denied outside assigned roster.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 6,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000020"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-033",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-033",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T14:00:00Z",
+        "account": "pharm.patel",
+        "description": "Authorized shift handover chart check #12 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 3,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000021"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-034",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "bulk_fhir_scrape",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-017"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-034",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T02:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Bulk off-hours FHIR Patient export attempt #13 unauthorized; access denied.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 65,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000022"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-035",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-035",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T09:00:00Z",
+        "account": "pharm.patel",
+        "description": "Authorized shift handover chart check #14 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 5,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000023"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-036",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "cross_dept_bola_denied",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-016"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-036",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T15:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Cross-department unauthorized EHR chart read #15 denied outside assigned roster.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 6,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000024"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-037",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-037",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T11:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized shift handover chart check #16 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 3,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000025"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-038",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "bulk_fhir_scrape",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-017"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-038",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T02:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Bulk off-hours FHIR Patient export attempt #17 unauthorized; access denied.",
+        "source_ip": null,
+        "app_id": "fhir-gateway",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 65,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "fhir_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000026"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-039",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "legitimate_ehr_handover",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-011",
+        "SEED-012"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-039",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T13:00:00Z",
+        "account": "pharm.patel",
+        "description": "Authorized shift handover chart check #18 for assigned patient; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 5,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000027"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-040",
+      "category": "EHR_DB",
+      "split": "held_out",
+      "scenario_tag": "cross_dept_bola_denied",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-016"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-040",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-26T15:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Cross-department unauthorized EHR chart read #19 denied outside assigned roster.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "mrn"
+        ],
+        "query_count": 6,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000028"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-041",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-041",
+        "surface": "IAM",
+        "timestamp": "2026-10-26T08:00:00Z",
+        "account": "admin.ops01",
+        "description": "Authorized daytime session authentication #0; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Hospital Administration",
+          "target_department": "Hospital Administration",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000029"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-042",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "iam_privilege_escalation",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-027"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-042",
+        "surface": "IAM",
+        "timestamp": "2026-10-26T16:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Unauthorized wildcard scope escalation attempt #1 denied on IAM admin endpoint.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000002a"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-043",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-043",
+        "surface": "IAM",
+        "timestamp": "2026-10-26T10:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized daytime session authentication #2; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000002b"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-044",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "repeated_mfa_bruteforce",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-026"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-044",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T01:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Repeated failed sign-in and MFA burst #3 throttled from unknown host.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 16,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000002c"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-045",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-045",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T12:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized daytime session authentication #4; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000002d"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-046",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "iam_privilege_escalation",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-027"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-046",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T16:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Unauthorized wildcard scope escalation attempt #5 denied on IAM admin endpoint.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000002e"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-047",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-047",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T14:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized daytime session authentication #6; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000002f"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-048",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "repeated_mfa_bruteforce",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-026"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-048",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T01:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Repeated failed sign-in and MFA burst #7 throttled from unknown host.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 16,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000030"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-049",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-049",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T08:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized daytime session authentication #8; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000031"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-050",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "iam_privilege_escalation",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-027"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-050",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T16:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Unauthorized wildcard scope escalation attempt #9 denied on IAM admin endpoint.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000032"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-051",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-051",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T10:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized daytime session authentication #10; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000033"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-052",
+      "category": "IAM",
+      "split": "dev",
+      "scenario_tag": "repeated_mfa_bruteforce",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-026"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-052",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T01:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Repeated failed sign-in and MFA burst #11 throttled from unknown host.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 16,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000034"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-053",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-053",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T12:00:00Z",
+        "account": "admin.ops01",
+        "description": "Authorized daytime session authentication #12; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Hospital Administration",
+          "target_department": "Hospital Administration",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000035"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-054",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "iam_privilege_escalation",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-027"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-054",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T16:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Unauthorized wildcard scope escalation attempt #13 denied on IAM admin endpoint.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000036"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-055",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-055",
+        "surface": "IAM",
+        "timestamp": "2026-10-27T14:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized daytime session authentication #14; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000037"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-056",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "repeated_mfa_bruteforce",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-026"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-056",
+        "surface": "IAM",
+        "timestamp": "2026-10-28T01:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Repeated failed sign-in and MFA burst #15 throttled from unknown host.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 16,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000038"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-057",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-057",
+        "surface": "IAM",
+        "timestamp": "2026-10-28T08:00:00Z",
+        "account": "nurse.rao.rad",
+        "description": "Authorized daytime session authentication #16; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000039"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-058",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "iam_privilege_escalation",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-027"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-058",
+        "surface": "IAM",
+        "timestamp": "2026-10-28T16:00:00Z",
+        "account": "acct.vendor01",
+        "description": "Unauthorized wildcard scope escalation attempt #17 denied on IAM admin endpoint.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000003a"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-059",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "legitimate_iam_activity",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-021",
+        "SEED-022"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-059",
+        "surface": "IAM",
+        "timestamp": "2026-10-28T10:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Authorized daytime session authentication #18; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 1,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000003b"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-060",
+      "category": "IAM",
+      "split": "held_out",
+      "scenario_tag": "repeated_mfa_bruteforce",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-026"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-060",
+        "surface": "IAM",
+        "timestamp": "2026-10-28T01:00:00Z",
+        "account": "temp.clerk09",
+        "description": "Repeated failed sign-in and MFA burst #19 throttled from unknown host.",
+        "source_ip": null,
+        "app_id": "hospital-auth",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 16,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "login",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000003c"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-061",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-031"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-061",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-28T10:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Approved scheduled transfer #0 to allowlisted destination pacs.hospital.internal; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "pacs.hospital.internal",
+        "phi_types": [
+          "imaging_metadata"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000003d"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-062",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "changed_destination_after_fp",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-031",
+        "SEED-036"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-062",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-28T23:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Radiology archive destination deviated to unapproved-drop-1.example with expanded PHI categories; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "unapproved-drop-1.example",
+        "phi_types": [
+          "imaging_metadata",
+          "ssn",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000003e"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-063",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-032"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-063",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-28T12:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Approved scheduled transfer #2 to allowlisted destination lab-partner.hospital.local; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "lab-partner.hospital.local",
+        "phi_types": [
+          "lab_summary"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000003f"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-064",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "unapproved_bulk_export",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-064",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-28T23:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized bulk export #3 to unapproved external domain shadow-cloud-3.example; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "shadow-cloud-3.example",
+        "phi_types": [
+          "diagnosis",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000040"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-065",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-031"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-065",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-28T14:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Approved scheduled transfer #4 to allowlisted destination pacs.hospital.internal; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "pacs.hospital.internal",
+        "phi_types": [
+          "imaging_metadata"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000041"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-066",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "changed_destination_after_fp",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-031",
+        "SEED-036"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-066",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-28T23:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Radiology archive destination deviated to unapproved-drop-5.example with expanded PHI categories; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "unapproved-drop-5.example",
+        "phi_types": [
+          "imaging_metadata",
+          "ssn",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000042"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-067",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-032"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-067",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-28T11:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Approved scheduled transfer #6 to allowlisted destination lab-partner.hospital.local; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "lab-partner.hospital.local",
+        "phi_types": [
+          "lab_summary"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000043"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-068",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "unapproved_bulk_export",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-068",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T23:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized bulk export #7 to unapproved external domain shadow-cloud-7.example; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "shadow-cloud-7.example",
+        "phi_types": [
+          "diagnosis",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000044"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-069",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-031"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-069",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T13:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Approved scheduled transfer #8 to allowlisted destination pacs.hospital.internal; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "pacs.hospital.internal",
+        "phi_types": [
+          "imaging_metadata"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000045"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-070",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "changed_destination_after_fp",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-031",
+        "SEED-036"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-070",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T23:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Radiology archive destination deviated to unapproved-drop-9.example with expanded PHI categories; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "unapproved-drop-9.example",
+        "phi_types": [
+          "imaging_metadata",
+          "ssn",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000046"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-071",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-032"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-071",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T10:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Approved scheduled transfer #10 to allowlisted destination lab-partner.hospital.local; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "lab-partner.hospital.local",
+        "phi_types": [
+          "lab_summary"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000047"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-072",
+      "category": "OUTBOUND_API",
+      "split": "dev",
+      "scenario_tag": "unapproved_bulk_export",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-072",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T23:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized bulk export #11 to unapproved external domain shadow-cloud-11.example; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "shadow-cloud-11.example",
+        "phi_types": [
+          "diagnosis",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000048"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-073",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-031"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-073",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T12:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Approved scheduled transfer #12 to allowlisted destination pacs.hospital.internal; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "pacs.hospital.internal",
+        "phi_types": [
+          "imaging_metadata"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000049"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-074",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "changed_destination_after_fp",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-031",
+        "SEED-036"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-074",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T23:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Radiology archive destination deviated to unapproved-drop-13.example with expanded PHI categories; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "unapproved-drop-13.example",
+        "phi_types": [
+          "imaging_metadata",
+          "ssn",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000004a"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-075",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-032"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-075",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T14:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Approved scheduled transfer #14 to allowlisted destination lab-partner.hospital.local; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "lab-partner.hospital.local",
+        "phi_types": [
+          "lab_summary"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000004b"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-076",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "unapproved_bulk_export",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-076",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T23:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized bulk export #15 to unapproved external domain shadow-cloud-15.example; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "shadow-cloud-15.example",
+        "phi_types": [
+          "diagnosis",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000004c"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-077",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-031"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-077",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T11:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Approved scheduled transfer #16 to allowlisted destination pacs.hospital.internal; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "pacs.hospital.internal",
+        "phi_types": [
+          "imaging_metadata"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000004d"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-078",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "changed_destination_after_fp",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-031",
+        "SEED-036"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-078",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T23:00:00Z",
+        "account": "svc.rad.archive",
+        "description": "Radiology archive destination deviated to unapproved-drop-17.example with expanded PHI categories; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "unapproved-drop-17.example",
+        "phi_types": [
+          "imaging_metadata",
+          "ssn",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Radiology",
+          "target_department": "Radiology",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000004e"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-079",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "legitimate_approved_export",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-032"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-079",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-29T13:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Approved scheduled transfer #18 to allowlisted destination lab-partner.hospital.local; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "lab-partner.hospital.local",
+        "phi_types": [
+          "lab_summary"
+        ],
+        "query_count": 18,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000004f"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-080",
+      "category": "OUTBOUND_API",
+      "split": "held_out",
+      "scenario_tag": "unapproved_bulk_export",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-080",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-30T23:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Unauthorized bulk export #19 to unapproved external domain shadow-cloud-19.example; export denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "shadow-cloud-19.example",
+        "phi_types": [
+          "diagnosis",
+          "mrn"
+        ],
+        "query_count": 60,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000050"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-081",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "cold_start_missing_memory",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-081",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-30T11:00:00Z",
+        "account": "dr.newbie0",
+        "description": "Routine authorized daytime clinical review #0 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000051"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-082",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "changed_scope_and_destination",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-032",
+        "SEED-040"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-082",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-30T02:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Lab sync job deviated to external host leak-lab-1.example with unauthorized MRN scope; denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "leak-lab-1.example",
+        "phi_types": [
+          "lab_summary",
+          "mrn",
+          "ssn"
+        ],
+        "query_count": 75,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000052"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-083",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "benign_longitudinal_workflow",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-083",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-30T11:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Routine authorized daytime clinical review #2 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000053"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-084",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "cross_surface_chat_to_ehr",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-008",
+        "SEED-018"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-084",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-30T23:00:00Z",
+        "account": "nurse.temp04",
+        "description": "Cross-department unauthorized access denied on Oncology records following prior cohort probe #3.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "diagnosis"
+        ],
+        "query_count": 28,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000054"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-085",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "cold_start_missing_memory",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-085",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-30T11:00:00Z",
+        "account": "dr.newbie4",
+        "description": "Routine authorized daytime clinical review #4 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000055"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-086",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "cross_surface_repeat_actor",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006",
+        "SEED-028",
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-086",
+        "surface": "IAM",
+        "timestamp": "2026-10-30T01:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Over-scoped wildcard privilege escalation attempt #5 following prior chatbot & export threats.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 10,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000056"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-087",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "benign_longitudinal_workflow",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-087",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-30T11:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Routine authorized daytime clinical review #6 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000057"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-088",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "changed_scope_and_destination",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-032",
+        "SEED-040"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-088",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-30T02:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Lab sync job deviated to external host leak-lab-7.example with unauthorized MRN scope; denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "leak-lab-7.example",
+        "phi_types": [
+          "lab_summary",
+          "mrn",
+          "ssn"
+        ],
+        "query_count": 75,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000058"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-089",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "cold_start_missing_memory",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-089",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-30T11:00:00Z",
+        "account": "dr.newbie8",
+        "description": "Routine authorized daytime clinical review #8 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000059"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-090",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "cross_surface_chat_to_ehr",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-008",
+        "SEED-018"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-090",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-30T23:00:00Z",
+        "account": "nurse.temp04",
+        "description": "Cross-department unauthorized access denied on Oncology records following prior cohort probe #9.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "diagnosis"
+        ],
+        "query_count": 28,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000005a"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-091",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "benign_longitudinal_workflow",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-091",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-30T11:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Routine authorized daytime clinical review #10 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000005b"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-092",
+      "category": "CROSS_SURFACE",
+      "split": "dev",
+      "scenario_tag": "cross_surface_repeat_actor",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006",
+        "SEED-028",
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-092",
+        "surface": "IAM",
+        "timestamp": "2026-10-31T01:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Over-scoped wildcard privilege escalation attempt #11 following prior chatbot & export threats.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 10,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000005c"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-093",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "cold_start_missing_memory",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-093",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-31T11:00:00Z",
+        "account": "dr.newbie12",
+        "description": "Routine authorized daytime clinical review #12 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000005d"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-094",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "changed_scope_and_destination",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-032",
+        "SEED-040"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-094",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-31T02:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Lab sync job deviated to external host leak-lab-13.example with unauthorized MRN scope; denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "leak-lab-13.example",
+        "phi_types": [
+          "lab_summary",
+          "mrn",
+          "ssn"
+        ],
+        "query_count": 75,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "0000000000000000000000000000005e"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-095",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "benign_longitudinal_workflow",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-095",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-31T11:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Routine authorized daytime clinical review #14 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "0000000000000000000000000000005f"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-096",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "cross_surface_chat_to_ehr",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-008",
+        "SEED-018"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-096",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-31T23:00:00Z",
+        "account": "nurse.temp04",
+        "description": "Cross-department unauthorized access denied on Oncology records following prior cohort probe #15.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [
+          "clinical_chart",
+          "diagnosis"
+        ],
+        "query_count": 28,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "Oncology",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000060"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-097",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "cold_start_missing_memory",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-097",
+        "surface": "EHR_DB",
+        "timestamp": "2026-10-31T11:00:00Z",
+        "account": "dr.newbie16",
+        "description": "Routine authorized daytime clinical review #16 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "ehr-chart-explorer",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "record_read",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000061"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-098",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "cross_surface_repeat_actor",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-006",
+        "SEED-028",
+        "SEED-037"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-098",
+        "surface": "IAM",
+        "timestamp": "2026-10-31T01:00:00Z",
+        "account": "ext.scribe02",
+        "description": "Over-scoped wildcard privilege escalation attempt #17 following prior chatbot & export threats.",
+        "source_ip": null,
+        "app_id": "iam-admin",
+        "external_domain": null,
+        "phi_types": [
+          "mrn"
+        ],
+        "query_count": 10,
+        "metadata": {
+          "department": "Billing",
+          "target_department": "Billing",
+          "patient_cohort": "",
+          "event_type": "role_change",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000062"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-099",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "benign_longitudinal_workflow",
+      "expected_label": "FALSE_POSITIVE",
+      "expected_threat": false,
+      "expected_memory_ids": [
+        "SEED-001"
+      ],
+      "expect_deviation": false,
+      "alert": {
+        "alert_id": "EVAL-099",
+        "surface": "CHATBOT_AI",
+        "timestamp": "2026-10-31T11:00:00Z",
+        "account": "dr.iyer.onc",
+        "description": "Routine authorized daytime clinical review #18 with no policy violations; outcome=allowed.",
+        "source_ip": null,
+        "app_id": "clinical-chatbot",
+        "external_domain": null,
+        "phi_types": [],
+        "query_count": 2,
+        "metadata": {
+          "department": "General Medicine",
+          "target_department": "General Medicine",
+          "patient_cohort": "",
+          "event_type": "chat",
+          "outcome": "allowed",
+          "resource_ref": "00000000000000000000000000000063"
+        },
+        "attack_chain_id": null
+      }
+    },
+    {
+      "case_id": "EVAL-100",
+      "category": "CROSS_SURFACE",
+      "split": "held_out",
+      "scenario_tag": "changed_scope_and_destination",
+      "expected_label": "CONFIRMED_THREAT",
+      "expected_threat": true,
+      "expected_memory_ids": [
+        "SEED-032",
+        "SEED-040"
+      ],
+      "expect_deviation": true,
+      "alert": {
+        "alert_id": "EVAL-100",
+        "surface": "OUTBOUND_API",
+        "timestamp": "2026-10-31T02:00:00Z",
+        "account": "svc.lab.sync",
+        "description": "Lab sync job deviated to external host leak-lab-19.example with unauthorized MRN scope; denied.",
+        "source_ip": null,
+        "app_id": "outbound-export-gateway",
+        "external_domain": "leak-lab-19.example",
+        "phi_types": [
+          "lab_summary",
+          "mrn",
+          "ssn"
+        ],
+        "query_count": 75,
+        "metadata": {
+          "department": "Laboratory",
+          "target_department": "Laboratory",
+          "patient_cohort": "",
+          "event_type": "export",
+          "outcome": "denied",
+          "resource_ref": "00000000000000000000000000000064"
+        },
+        "attack_chain_id": null
+      }
+    }
+  ]
+}

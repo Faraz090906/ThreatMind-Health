@@ -458,195 +458,77 @@ class HospitalService:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
 
     def _seed_defaults_if_empty(self, db: sqlite3.Connection) -> None:
-        """Populate baseline departments, integrations, approved hospital documents, and synthetic inventory."""
+        """Populate departments, integrations, guidelines, 24 approved documents, and 42 inventory items from data/hospital_catalog.json."""
+        from backend.hospital_catalog_builder import load_or_create_catalog
+
+        catalog = load_or_create_catalog()
         now = utc_now().isoformat()
         if db.execute("SELECT COUNT(*) FROM hospital_departments").fetchone()[0] == 0:
-            defaults = [
-                ("dept-genmed", "General Medicine", "GENMED", "Primary inpatient and outpatient medicine"),
-                ("dept-rad", "Radiology", "RAD", "Diagnostic imaging and PACS workflows"),
-                ("dept-surg", "Surgery", "SURG", "Surgical theatres, pre-op/post-op pathways, sterile supply"),
-                ("dept-onc", "Oncology", "ONC", "Synthetic oncology care protocols"),
-                ("dept-er", "Emergency", "ER", "Acute triage and emergency stabilization"),
-                ("dept-pharm", "Pharmacy", "PHARM", "Formulary governance, medication review, sterile stock"),
-                ("dept-lab", "Laboratory", "LAB", "Clinical chemistry, hematology, specimen processing"),
-                ("dept-mat", "Materials Management", "MAT", "Hospital equipment catalog, stock, and replenishment"),
-                ("dept-admin", "Hospital Administration", "HADM", "Operational oversight and staffing management"),
-                ("dept-sec", "Security", "SEC", "Hospital Cybersecurity Operations Centre"),
-            ]
-            db.executemany("INSERT OR IGNORE INTO hospital_departments VALUES (?, ?, ?, ?)", defaults)
-
+            db.executemany(
+                "INSERT OR IGNORE INTO hospital_departments VALUES (?, ?, ?, ?)",
+                [(d["id"], d["name"], d["code"], d["description"]) for d in catalog["departments"]],
+            )
         if db.execute("SELECT COUNT(*) FROM hospital_integrations").fetchone()[0] == 0:
-            integrations = [
-                (
-                    "int-pacs-internal",
-                    "Internal PACS Archive",
-                    "pacs.hospital.internal",
-                    json.dumps(["imaging_metadata", "encounter_summary"]),
-                    0,
-                    1,
-                    "mock://pacs.hospital.internal/v1/archive",
-                ),
-                (
-                    "int-lab-partner",
-                    "Synthetic Reference Lab Sync",
-                    "lab-partner.hospital.local",
-                    json.dumps(["lab_summary", "observation_metadata"]),
-                    1,
-                    1,
-                    "mock://lab-partner.hospital.local/v1/results",
-                ),
-                (
-                    "int-fhir-gateway",
-                    "Internal FHIR Exchange",
-                    "fhir.hospital.internal",
-                    json.dumps(["encounter_summary", "observation_metadata"]),
-                    1,
-                    1,
-                    "mock://fhir.hospital.internal/r4/Bundle",
-                ),
-            ]
             db.executemany(
                 "INSERT OR IGNORE INTO hospital_integrations VALUES (?, ?, ?, ?, ?, ?, ?)",
-                integrations,
+                [
+                    (
+                        i["id"],
+                        i["name"],
+                        i["domain"],
+                        json.dumps(i["allowed_categories"]),
+                        int(i["requires_approval"]),
+                        int(i["active"]),
+                        i["mock_endpoint"],
+                    )
+                    for i in catalog["integrations"]
+                ],
             )
-
         if db.execute("SELECT COUNT(*) FROM hospital_guidelines").fetchone()[0] == 0:
-            guidelines = [
-                (
-                    "gl-mtx-01",
-                    "Oncology",
-                    "Methotrexate Renal Dosing Guideline (Synthetic)",
-                    "Review baseline renal function and scheduled lab monitoring prior to cycle review. Advisory reference only.",
-                    "GL-MTX-01",
-                    now,
-                ),
-                (
-                    "gl-rad-02",
-                    "Radiology",
-                    "Scheduled PACS Archive Window Policy",
-                    "Authorized nightly imaging metadata archives target pacs.hospital.internal only.",
-                    "GL-RAD-02",
-                    now,
-                ),
-                (
-                    "gl-er-03",
-                    "Emergency",
-                    "Acute Triage Handoff Checklist (Synthetic)",
-                    "Verify patient identity, assigned care team, and documented symptom intake before handoff.",
-                    "GL-ER-03",
-                    now,
-                ),
-            ]
-            db.executemany("INSERT OR IGNORE INTO hospital_guidelines VALUES (?, ?, ?, ?, ?, ?)", guidelines)
-
-        # Seed versioned, role-classified hospital knowledge documents (manuals, pathways, formulary, anonymized cases).
+            db.executemany(
+                "INSERT OR IGNORE INTO hospital_guidelines VALUES (?, ?, ?, ?, ?, ?)",
+                [(g["id"], g["department"], g["title"], g["summary"], g["reference_code"], now) for g in catalog["guidelines"]],
+            )
         if db.execute("SELECT COUNT(*) FROM hospital_documents").fetchone()[0] == 0:
-            docs = [
-                (
-                    "DOC-SURG-001",
-                    "Laparoscopic Cholecystectomy Procedure Manual (Synthetic)",
-                    "procedure_manual",
-                    "Surgery",
-                    "v3.2",
-                    "Surgical Governance Committee",
-                    "2026-09-01",
-                    "CLINICAL_RESTRICTED",
-                    json.dumps(["DOCTOR", "SURGEON", "NURSE"]),
-                    json.dumps(["1. Pre-Op Verification", "2. Required Sterile Equipment", "3. Requisition & Sign-Off"]),
-                    "Synthetic surgical reference manual. Required equipment: Laparoscopic Tower Set (INV-SURG-101) and Sterile Trocar Kit (INV-SURG-102). Materials must be requisitioned via Materials Management 24 hours prior to scheduled theatre slot and verified by the OR charge nurse. Clinical decisions remain with the attending surgeon.",
-                    now,
-                ),
-                (
-                    "DOC-SURG-CASE-01",
-                    "De-Identified Surgical Pathway Case Summary #CS-204",
-                    "case_summary",
-                    "Surgery",
-                    "v1.0",
-                    "Department of Surgery Peer Review",
-                    "2026-08-15",
-                    "CLINICAL_RESTRICTED",
-                    json.dumps(["DOCTOR", "SURGEON"]),
-                    json.dumps(["Anonymized Presentation", "Approved Pathway Outcome", "Lessons Learned"]),
-                    "De-identified synthetic peer-review summary (zero patient identifiers). Standard laparoscopic pathway completed with pre-verified sterile kit availability and routine post-op nursing handover within 4 hours.",
-                    now,
-                ),
-                (
-                    "DOC-NURS-001",
-                    "Inpatient Shift Handover & Care Protocol (Synthetic)",
-                    "nursing_protocol",
-                    "Radiology",
-                    "v2.4",
-                    "Chief Nursing Office",
-                    "2026-10-01",
-                    "INTERNAL_CLINICAL",
-                    json.dumps(["DOCTOR", "SURGEON", "NURSE", "STAFF"]),
-                    json.dumps(["1. SBAR Verification", "2. Pending Diagnostics Check", "3. Supply Room Access"]),
-                    "Verify assigned patient roster, pending diagnostic checks, and latest recorded handover note at shift change. Standard bedside supplies are located in Ward B Supply Room (INV-NURS-201).",
-                    now,
-                ),
-                (
-                    "DOC-PHARM-001",
-                    "Hospital Formulary & Medication Handling Policy (Synthetic)",
-                    "formulary_policy",
-                    "Pharmacy",
-                    "v4.1",
-                    "Pharmacy & Therapeutics Committee",
-                    "2026-10-15",
-                    "INTERNAL_CLINICAL",
-                    json.dumps(["DOCTOR", "SURGEON", "NURSE", "PHARMACIST"]),
-                    json.dumps(["1. Formulary Tiering", "2. Verification Before Dispensing", "3. Controlled Stock Audit"]),
-                    "All medication orders require licensed clinician authorization and pharmacist verification status before dispensing. Synthetic Vitamin D3 (INV-PHARM-301) and Synthetic Omeprazole (INV-PHARM-302) are Tier-1 formulary stock items stored in Central Pharmacy Vault A.",
-                    now,
-                ),
-                (
-                    "DOC-LAB-001",
-                    "Clinical Laboratory Specimen & Release Policy (Synthetic)",
-                    "lab_policy",
-                    "Laboratory",
-                    "v2.1",
-                    "Pathology & Diagnostics Board",
-                    "2026-09-20",
-                    "INTERNAL_CLINICAL",
-                    json.dumps(["DOCTOR", "SURGEON", "NURSE", "LAB_STAFF"]),
-                    json.dumps(["1. Specimen Intake", "2. Quality Control", "3. Patient Result Release Rules"]),
-                    "Specimens transition through RECEIVED -> IN_ANALYSIS -> VERIFIED. Sensitive or preliminary diagnostic panels remain unreleased (released=0) to patient portals until clinician verification completes.",
-                    now,
-                ),
-                (
-                    "DOC-MAT-001",
-                    "Hospital Materials Requisition & Equipment Maintenance Policy",
-                    "equipment_catalog",
-                    "Materials Management",
-                    "v1.8",
-                    "Materials Management Office",
-                    "2026-11-01",
-                    "INTERNAL_OPERATIONAL",
-                    json.dumps(["DOCTOR", "SURGEON", "NURSE", "PHARMACIST", "LAB_STAFF", "INVENTORY_MANAGER", "HOSPITAL_ADMIN", "ADMIN", "STAFF"]),
-                    json.dumps(["1. Requisition Workflow", "2. Reorder Threshold Alerts", "3. Biomedical Maintenance"]),
-                    "Staff submit replenishment requests specifying Item ID, quantity, and department. Requests require explicit Inventory Manager or Hospital Administrator approval before supplier dispatch. Contact Materials Management Desk (ext. 4410) for urgent surgical kit staging.",
-                    now,
-                ),
-            ]
             db.executemany(
                 "INSERT OR IGNORE INTO hospital_documents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                docs,
+                [
+                    (
+                        d["doc_id"],
+                        d["title"],
+                        d["category"],
+                        d["department"],
+                        d["version"],
+                        d["owner"],
+                        d["review_date"],
+                        d["classification"],
+                        json.dumps(d["allowed_roles"]),
+                        json.dumps(d["sections"]),
+                        d["content"],
+                        now,
+                    )
+                    for d in catalog["documents"]
+                ],
             )
-
-        # Seed realistic synthetic equipment and materials inventory (authoritative source — LLM never invents counts).
         if db.execute("SELECT COUNT(*) FROM hospital_inventory").fetchone()[0] == 0:
-            items = [
-                ("INV-SURG-101", "Laparoscopic Tower Set (Synthetic)", "Surgical Equipment", "Surgery", "OR-Core Bay 2", 4, 2, "SUP-MEDTECH-01", "APPROVED", "OPERATIONAL", now),
-                ("INV-SURG-102", "Sterile Trocar Procedure Kit", "Surgical Consumable", "Surgery", "Sterile Core Rack A4", 18, 10, "SUP-STERILE-09", "APPROVED", "OPERATIONAL", now),
-                ("INV-SURG-103", "Electrosurgical Grounding Pads", "Surgical Consumable", "Surgery", "Sterile Core Rack B1", 6, 15, "SUP-STERILE-09", "APPROVED", "OPERATIONAL", now),
-                ("INV-NURS-201", "IV Infusion Tubing Set (Synthetic)", "Nursing Supply", "Radiology", "Ward B Supply Room Shelf 3", 85, 30, "SUP-CAREFLOW-04", "APPROVED", "OPERATIONAL", now),
-                ("INV-PHARM-301", "Synthetic Vitamin D3 1000 IU Packs", "Pharmacy Stock", "Pharmacy", "Central Pharmacy Vault A", 240, 50, "SUP-PHARMA-12", "APPROVED", "OPERATIONAL", now),
-                ("INV-PHARM-302", "Synthetic Omeprazole 20 mg Blisters", "Pharmacy Stock", "Pharmacy", "Central Pharmacy Vault A", 12, 40, "SUP-PHARMA-12", "APPROVED", "OPERATIONAL", now),
-                ("INV-LAB-401", "Hematology Analyzer Reagent Pack", "Laboratory Reagent", "Laboratory", "Lab Cold Room C2", 9, 12, "SUP-DIAGLAB-07", "APPROVED", "CALIBRATED", now),
-                ("INV-RAD-501", "Portable Ultrasound Probe Unit", "Imaging Equipment", "Radiology", "Radiology Bay 1", 3, 1, "SUP-IMAGING-03", "APPROVED", "MAINTENANCE_DUE", now),
-            ]
             db.executemany(
                 "INSERT OR IGNORE INTO hospital_inventory VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                items,
+                [
+                    (
+                        it["item_id"],
+                        it["item_name"],
+                        it["category"],
+                        it["department"],
+                        it["storage_location"],
+                        int(it["quantity_available"]),
+                        int(it["reorder_threshold"]),
+                        it["supplier_ref"],
+                        it["approval_status"],
+                        it["maintenance_status"],
+                        now,
+                    )
+                    for it in catalog["inventory"]
+                ],
             )
 
     @contextmanager
@@ -1821,12 +1703,13 @@ class HospitalService:
         department: str | None = None,
     ) -> list[dict[str, Any]]:
         """Search approved, versioned hospital documents filtered strictly by the caller's role."""
+        stop_words = {"the", "and", "for", "with", "show", "what", "this", "that", "from", "are", "how", "can", "find", "required"}
         needle = query.strip().lower()
-        tokens = [t for t in re.findall(r"[a-z0-9]{3,}", needle)] if needle else []
+        tokens = [t for t in re.findall(r"[a-z0-9]{3,}", needle) if t not in stop_words] if needle else []
         with self._transaction() as db:
             actor = self._identity(db, token)
             rows = db.execute("SELECT * FROM hospital_documents ORDER BY doc_id").fetchall()
-            results: list[dict[str, Any]] = []
+            scored: list[tuple[int, dict[str, Any]]] = []
             for r in rows:
                 allowed_roles = set(json.loads(r["allowed_roles_json"]))
                 if actor["role"] not in allowed_roles:
@@ -1836,9 +1719,17 @@ class HospitalService:
                 if department and r["department"].lower() != department.lower():
                     continue
                 haystack = f"{r['doc_id']} {r['title']} {r['category']} {r['department']} {r['content']}".lower()
-                if tokens and not any(t in haystack for t in tokens):
-                    continue
-                results.append(
+                title_hay = f"{r['doc_id']} {r['title']} {r['department']}".lower()
+                if tokens:
+                    hits = sum(2 if t in title_hay else (1 if t in haystack else 0) for t in tokens)
+                    if hits == 0:
+                        continue
+                else:
+                    hits = 1
+                if actor["department"] and r["department"].lower() == actor["department"].lower():
+                    hits += 1
+                scored.append((
+                    hits,
                     {
                         "doc_id": r["doc_id"],
                         "title": r["title"],
@@ -1850,8 +1741,10 @@ class HospitalService:
                         "classification": r["classification"],
                         "sections": json.loads(r["sections_json"]),
                         "content": r["content"],
-                    }
-                )
+                    },
+                ))
+            scored.sort(key=lambda pair: (-pair[0], pair[1]["doc_id"]))
+            results = [item for _, item in scored]
             self._audit(db, actor["id"], "document_search", result_count=len(results), category=category or "")
             return results
 

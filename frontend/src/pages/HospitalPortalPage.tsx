@@ -17,17 +17,11 @@ const FHIR_TYPES = [
   'MedicationRequest',
 ];
 
-/**
- * Functional Hospital Platform & Multi-Role Chatbot Testing UI.
- * Kept intentionally clean and minimal so the UI team can restyle it later
- * without changing any backend contracts.
- */
 export function HospitalPortalPage() {
   const [user, setUser] = useState<HospitalUser | null>(null);
   const [caps, setCaps] = useState<ChatCapabilities | null>(null);
   const [tab, setTab] = useState<SubTab>('chat');
 
-  // Auth form state
   const [username, setUsername] = useState('patient.demo');
   const [password, setPassword] = useState('');
   const [regName, setRegName] = useState('');
@@ -35,7 +29,6 @@ export function HospitalPortalPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
-  // Patient selector + EHR/FHIR state
   const [patients, setPatients] = useState<Array<{ patient_id: string; mrn: string; full_name: string; department: string }>>([]);
   const [selectedPatient, setSelectedPatient] = useState<string>('');
   const [chartData, setChartData] = useState<Record<string, unknown> | null>(null);
@@ -43,7 +36,6 @@ export function HospitalPortalPage() {
   const [fhirData, setFhirData] = useState<Record<string, unknown> | null>(null);
   const [ehrError, setEhrError] = useState<string | null>(null);
 
-  // Chatbot state
   const [question, setQuestion] = useState('');
   const [useGroq, setUseGroq] = useState(true);
   const [preferDet, setPreferDet] = useState(false);
@@ -51,7 +43,6 @@ export function HospitalPortalPage() {
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatHistory, setChatHistory] = useState<Array<{ q: string; res: HospitalChatResponse }>>([]);
 
-  // Docs, Inventory & Ops state
   const [docs, setDocs] = useState<Array<Record<string, unknown>>>([]);
   const [invItems, setInvItems] = useState<Array<Record<string, unknown>>>([]);
   const [opsData, setOpsData] = useState<Record<string, unknown> | null>(null);
@@ -106,7 +97,7 @@ export function HospitalPortalPage() {
       try {
         await hospitalApi.logout(user.token);
       } catch {
-        // Session may already be revoked/expired.
+        // Ignore if session already revoked/expired
       }
     }
     setUser(null);
@@ -201,9 +192,9 @@ export function HospitalPortalPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-[#B7FF35]/20 bg-[#0B1009] p-6 space-y-4">
-        <h2 className="text-lg font-bold text-[#F5F7EF]">Hospital Platform Login (Test Console)</h2>
+        <h2 className="text-lg font-bold text-[#F5F7EF]">Hospital Platform & Chatbot Login</h2>
         <p className="text-xs text-[#929B88]">
-          Seeded synthetic accounts: <code>patient.demo</code>, <code>patient.other</code>, <code>doctor.demo</code>,{' '}
+          Seeded accounts: <code>patient.demo</code>, <code>patient.other</code>, <code>doctor.demo</code>,{' '}
           <code>surgeon.demo</code>, <code>nurse.demo</code>, <code>pharmacist.demo</code>, <code>lab.demo</code>,{' '}
           <code>inventory.demo</code>, <code>hospital.admin</code>, <code>security.demo</code>.
         </p>
@@ -262,7 +253,6 @@ export function HospitalPortalPage() {
 
   return (
     <div className="space-y-4">
-      {/* Authenticated Session Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B7FF35]/20 bg-[#0B1009] p-4">
         <div className="text-xs space-y-1">
           <div className="text-sm font-bold text-[#F5F7EF]">
@@ -293,7 +283,6 @@ export function HospitalPortalPage() {
         </div>
       </div>
 
-      {/* Patient Selector Bar */}
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0B1009] px-4 py-2.5 text-xs">
         <span className="text-[#929B88]">Target Patient (or blank for Guidelines/Inventory/Ops/SOC):</span>
         <select
@@ -311,12 +300,11 @@ export function HospitalPortalPage() {
         <input
           value={selectedPatient}
           onChange={(e) => setSelectedPatient(e.target.value)}
-          placeholder="Or paste patient_id to test BOLA denial"
+          placeholder="Or paste patient_id to test denial"
           className="w-64 rounded border border-white/15 bg-black/50 px-2 py-1 text-xs"
         />
       </div>
 
-      {/* Tab 1: Intelligent Role-Aware Hospital Chatbot */}
       {tab === 'chat' && (
         <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -388,7 +376,7 @@ export function HospitalPortalPage() {
                   </div>
                 )}
                 {item.res.missing_information?.length > 0 && (
-                  <div className="text-amber-300">Missing/Notice: {item.res.missing_information.join(' | ')}</div>
+                  <div className="text-amber-300">Notice: {item.res.missing_information.join(' | ')}</div>
                 )}
               </div>
             ))}
@@ -396,7 +384,6 @@ export function HospitalPortalPage() {
         </div>
       )}
 
-      {/* Tab 2: Authorized EHR & 6-Resource FHIR Explorer */}
       {tab === 'ehr' && (
         <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-3 text-xs">
           <div className="flex flex-wrap gap-2">
@@ -415,16 +402,11 @@ export function HospitalPortalPage() {
             </button>
           </div>
           {ehrError && <div className="text-red-400">{ehrError}</div>}
-          {chartData && (
-            <pre className="max-h-80 overflow-auto rounded bg-black/50 p-3">{JSON.stringify(chartData, null, 2)}</pre>
-          )}
-          {fhirData && (
-            <pre className="max-h-80 overflow-auto rounded bg-black/50 p-3">{JSON.stringify(fhirData, null, 2)}</pre>
-          )}
+          {chartData && <pre className="max-h-80 overflow-auto rounded bg-black/50 p-3">{JSON.stringify(chartData, null, 2)}</pre>}
+          {fhirData && <pre className="max-h-80 overflow-auto rounded bg-black/50 p-3">{JSON.stringify(fhirData, null, 2)}</pre>}
         </div>
       )}
 
-      {/* Tab 3: Role-Filtered Hospital Document Library */}
       {tab === 'docs' && (
         <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-2 text-xs">
           <div className="flex justify-between">
@@ -446,7 +428,6 @@ export function HospitalPortalPage() {
         </div>
       )}
 
-      {/* Tab 4: Authoritative Synthetic Inventory Explorer */}
       {tab === 'inventory' && (
         <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-2 text-xs">
           <div className="flex gap-2">
@@ -458,7 +439,6 @@ export function HospitalPortalPage() {
         </div>
       )}
 
-      {/* Tab 5: Hospital Operations & Live SOC Telemetry */}
       {tab === 'ops' && (
         <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-3 text-xs">
           <button onClick={loadOpsAndSoc} className="rounded border border-white/15 px-2.5 py-1">Refresh Ops & SOC</button>

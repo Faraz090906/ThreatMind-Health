@@ -18,8 +18,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Seed synthetic ThreatMind Health hospital database.")
     parser.add_argument("--db", default=str(DEFAULT_DB_PATH), help="SQLite DB path (default: data/threatmind.db)")
     parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed")
-    parser.add_argument("--extra-patients", type=int, default=0, help="Additional synthetic patients to generate")
+    parser.add_argument("--scale", choices=("demo", "vast"), default="demo", help="demo=core patients, vast=50+ patients & full relational cohort")
+    parser.add_argument("--extra-patients", type=int, default=None, help="Override additional synthetic patient count")
     args = parser.parse_args()
+
+    extra = args.extra_patients if args.extra_patients is not None else (50 if args.scale == "vast" else 0)
 
     password = getpass("Local synthetic demo password (12+ characters): ")
     if len(password) < 12 or password != getpass("Confirm password: "):
@@ -32,12 +35,13 @@ def main() -> int:
             hospital,
             password,
             seed=args.seed,
-            extra_patients=args.extra_patients,
+            extra_patients=extra,
             include_all_roles=True,
         )
-        print("Synthetic 9-role hospital dataset created:")
+        print(f"Synthetic 9-role hospital dataset created (scale={args.scale}):")
         print("  DB:", args.db)
         print("  Seed:", ids["seed"])
+        print("  Catalog loaded from: data/hospital_catalog.json (14 depts, 24 docs, 42 inventory items, 10 guidelines, 6 integrations)")
         print("  Accounts: security.demo, hospital.admin, patient.demo, patient.other,")
         print("            doctor.demo, surgeon.demo, nurse.demo, pharmacist.demo, lab.demo, inventory.demo, staff.demo")
         print("  Primary synthetic patient ref:", ids["patient_id"])

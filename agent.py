@@ -163,8 +163,19 @@ class ThreatMindAgent:
         self.fallback_model = fallback_model or os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")
         self.last_error: str = ""
         self.last_provider: str = "uninitialized"
+        self.last_usage: Dict[str, Any] = {
+            "groq_calls": 0,
+            "retries": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 0.0,
+            "model_used": "",
+            "fallback_used": True,
+        }
+        timeout_s = float(os.getenv("GROQ_TIMEOUT_S", "25"))
         self.client = (
-            Groq(api_key=key, timeout=25, max_retries=0)
+            Groq(api_key=key, timeout=timeout_s, max_retries=0)
             if Groq is not None and not _is_placeholder_key(key)
             else None
         )
@@ -221,13 +232,18 @@ class ThreatMindAgent:
 
         errors: List[str] = []
         user_content = json.dumps(payload, default=str)
+        calls = 0
+        retries = 0
+        t0 = time.perf_counter()
+        max_out_tokens = int(os.getenv("GROQ_MAX_OUTPUT_TOKENS", "2048"))
         for model_name in candidates:
             for use_json_mode in (True, False):
+                calls += 1
                 try:
                     kwargs: Dict[str, Any] = {
                         "model": model_name,
                         "temperature": 0.15,
-                        "max_tokens": 2048,
+                        "max_tokens": max_out_tokens,
                         "messages": [
                             {"role": "system", "content": SYSTEM_PROMPT},
                             {"role": "user", "content": user_content},
@@ -238,14 +254,38 @@ class ThreatMindAgent:
                     response = self.client.chat.completions.create(**kwargs)
                     content = response.choices[0].message.content or ""
                     parsed = _extract_json_object(content)
+                    usage = getattr(response, "usage", None)
+                    prompt_toks = int(getattr(usage, "prompt_tokens", 0) or 0)
+                    comp_toks = int(getattr(usage, "completion_tokens", 0) or 0)
+                    self.last_usage = {
+                        "groq_calls": calls,
+                        "retries": retries,
+                        "input_tokens": prompt_toks,
+                        "output_tokens": comp_toks,
+                        "total_tokens": prompt_toks + comp_toks,
+                        "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                        "model_used": model_name,
+                        "fallback_used": False,
+                    }
                     self.last_error = ""
                     return parsed, model_name
                 except Exception as exc:
+                    retries += 1
                     err = f"{model_name} (json_mode={use_json_mode}): {type(exc).__name__}"
                     errors.append(err)
                     self.last_error = err
                     exc_text = f"{type(exc).__name__} {exc}".lower()
                     if "authenticationerror" in exc_text or "invalid api key" in exc_text or "401" in exc_text:
+                        self.last_usage = {
+                            "groq_calls": calls,
+                            "retries": retries,
+                            "input_tokens": 0,
+                            "output_tokens": 0,
+                            "total_tokens": 0,
+                            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                            "model_used": model_name,
+                            "fallback_used": True,
+                        }
                         raise RuntimeError("Groq authentication failed.") from None
                     if "404" in exc_text or "model_not_found" in exc_text or "notfounderror" in exc_text:
                         break
@@ -254,6 +294,16 @@ class ThreatMindAgent:
                         break
                     if not use_json_mode:
                         break
+        self.last_usage = {
+            "groq_calls": calls,
+            "retries": retries,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "model_used": "",
+            "fallback_used": True,
+        }
         raise RuntimeError("Groq investigation failed: " + " | ".join(errors[:3]))
 
     def investigate(
@@ -371,10 +421,26 @@ class ThreatMindAgent:
         reflects deterministic rules only (never fabricates LLM memory lift offline).
         """
         self.last_provider = "local_rule_baseline"
+        self.last_usage = {
+            "groq_calls": 0,
+            "retries": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 0.0,
+            "model_used": "local_rule_baseline",
+            "fallback_used": True,
+        }
         signals = [name for name in flags.triggered if name != "attack_chain_correlation"]
         level = (
             RiskLevel.HIGH
-            if flags.unknown_domain or flags.privilege_escalation or flags.sensitive_data_export
+            if (
+                flags.unknown_domain
+                or flags.privilege_escalation
+                or flags.sensitive_data_export
+                or flags.repeated_failed_auth
+                or flags.unauthorized_access
+            )
             else RiskLevel.MEDIUM
             if signals
             else RiskLevel.LOW
