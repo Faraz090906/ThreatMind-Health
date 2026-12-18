@@ -373,6 +373,7 @@ export function InvestigationPage({
   const [verdictNote, setVerdictNote] = useState('');
   const [savingVerdict, setSavingVerdict] = useState(false);
   const [verdictBanner, setVerdictBanner] = useState<string | null>(null);
+  const [recallBudget, setRecallBudget] = useState<'low' | 'mid' | 'high'>('high');
 
   const [showTester, setShowTester] = useState(false);
   const [testSurface, setTestSurface] = useState<Surface>('CHATBOT_AI');
@@ -411,7 +412,7 @@ export function InvestigationPage({
     setError(null);
     setVerdictBanner(null);
     try {
-      const res = await api.runInvestigation(selectedAlertId, 'DUAL');
+      const res = await api.runInvestigation(selectedAlertId, 'DUAL', recallBudget);
       setData(res);
       await onVerdictSaved();
     } catch (err) {
@@ -518,6 +519,17 @@ export function InvestigationPage({
                 {a.alert_id} · {a.surface} · {a.account}
               </option>
             ))}
+          </select>
+
+          <select
+            value={recallBudget}
+            onChange={(e) => setRecallBudget(e.target.value as 'low' | 'mid' | 'high')}
+            aria-label="Recall budget"
+            className="rounded-xl border border-[#B7FF35]/20 bg-[#0B1009] px-3 py-2 text-xs font-medium text-[#E5FFB5]"
+          >
+            <option value="low">Budget: Low (700)</option>
+            <option value="mid">Budget: Mid (1,800)</option>
+            <option value="high">Budget: High (3,000)</option>
           </select>
 
           <button
@@ -733,6 +745,14 @@ export function InvestigationPage({
                 </span>
                 <span className="rounded-lg bg-[#050805]/70 px-2.5 py-1 text-[#929B88]">
                   Backend: <strong className="text-[#E5FFB5]">{data.memory_backend || 'local_fallback'}</strong>
+                </span>
+                <span className="rounded-lg bg-[#050805]/70 px-2.5 py-1 text-[#929B88]">
+                  Recall Budget:{' '}
+                  <strong className="text-[#B7FF35]">
+                    {data.memory_is_live_hindsight
+                      ? `${(data.recall_budget || 'high').toUpperCase()} (${(data.recall_max_tokens ?? 3000).toLocaleString()} tokens)`
+                      : `${(data.recall_budget || 'high').toUpperCase()} · Local Fallback`}
+                  </strong>
                 </span>
               </div>
             </div>

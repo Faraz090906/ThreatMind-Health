@@ -131,6 +131,8 @@ export interface DualInvestigationPayload {
   workflow_comparisons?: WorkflowComparison[];
   memory_backend?: string;
   memory_is_live_hindsight?: boolean;
+  recall_budget?: 'low' | 'mid' | 'high';
+  recall_max_tokens?: number;
   reflection?: string;
   warnings?: string[];
   advisory_only?: boolean;

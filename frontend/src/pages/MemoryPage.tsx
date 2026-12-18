@@ -73,6 +73,9 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
 
   const graphRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
+  const lastGraphSigRef = useRef<string>('');
+  const positionsRef = useRef<Record<string, { x: number; y: number }>>({});
+  const viewportRef = useRef<{ zoom: number; pan: { x: number; y: number } } | null>(null);
 
   const loadAll = async () => {
     setLoading(true);
@@ -94,13 +97,39 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
 
   useEffect(() => {
     if (!graphRef.current || !graph) return;
+    if (graph.nodes.length === 0) {
+      if (cyRef.current) {
+        cyRef.current.destroy();
+        cyRef.current = null;
+      }
+      lastGraphSigRef.current = '';
+      return;
+    }
+
+    const sig = `${graph.nodes.map((n) => n.id).sort().join(',')}::${graph.edges
+      .map((e, i) => `${e.source}->${e.target}:${e.label || e.relation || i}`)
+      .sort()
+      .join(',')}`;
+
+    if (cyRef.current && sig === lastGraphSigRef.current) {
+      return;
+    }
+
     if (cyRef.current) {
+      const prevPositions: Record<string, { x: number; y: number }> = { ...positionsRef.current };
+      cyRef.current.nodes().forEach((n) => {
+        prevPositions[n.id()] = { ...n.position() };
+      });
+      positionsRef.current = prevPositions;
+      viewportRef.current = {
+        zoom: cyRef.current.zoom(),
+        pan: { ...cyRef.current.pan() },
+      };
       cyRef.current.destroy();
       cyRef.current = null;
     }
 
-    if (graph.nodes.length === 0) return;
-
+    const allHaveSavedPos = graph.nodes.every((n) => Boolean(positionsRef.current[n.id]));
     const elements = [
       ...graph.nodes.map((n) => ({
         data: {
@@ -109,6 +138,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
           type: n.type || 'entity',
           color: NODE_COLORS[(n.type || '').toLowerCase()] || '#B7FF35',
         },
+        ...(positionsRef.current[n.id] ? { position: positionsRef.current[n.id] } : {}),
       })),
       ...graph.edges.map((e, idx) => ({
         data: {
@@ -154,7 +184,23 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
           },
         },
       ],
-      layout: { name: 'cose', animate: false, padding: 30 },
+      layout: allHaveSavedPos
+        ? { name: 'preset', fit: false }
+        : ({ name: 'cose', animate: false, randomize: false, padding: 30 } as cytoscape.LayoutOptions),
+    });
+
+    if (viewportRef.current) {
+      cy.zoom(viewportRef.current.zoom);
+      cy.pan(viewportRef.current.pan);
+    }
+
+    cy.on('dragfree', 'node', (evt) => {
+      const n = evt.target;
+      positionsRef.current[n.id()] = { ...n.position() };
+    });
+
+    cy.on('viewport', () => {
+      viewportRef.current = { zoom: cy.zoom(), pan: { ...cy.pan() } };
     });
 
     cy.on('tap', 'node', async (evt) => {
@@ -171,12 +217,18 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
       }
     });
 
+    lastGraphSigRef.current = sig;
     cyRef.current = cy;
-    return () => {
-      cy.destroy();
-      cyRef.current = null;
-    };
   }, [graph]);
+
+  useEffect(() => {
+    return () => {
+      if (cyRef.current) {
+        cyRef.current.destroy();
+        cyRef.current = null;
+      }
+    };
+  }, []);
 
   const handleRecall = async (e: React.FormEvent) => {
     e.preventDefault();

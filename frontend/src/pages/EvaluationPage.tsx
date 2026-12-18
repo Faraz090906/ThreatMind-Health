@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlaskConical, Play, ShieldCheck } from 'lucide-react';
+import { FlaskConical, History, Play, ShieldCheck } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -19,8 +19,8 @@ import {
 import { api } from '../lib/api';
 
 export function EvaluationPage() {
-  const [savedEval, setSavedEval] = useState<Record<string, unknown> | null>(null);
-  const [liveEval, setLiveEval] = useState<Record<string, unknown> | null>(null);
+  const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
+  const [selectedIdx, setSelectedIdx] = useState(0);
   const [datasetTotal, setDatasetTotal] = useState(500);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -32,7 +32,9 @@ export function EvaluationPage() {
     (async () => {
       try {
         const res = await api.getEval();
-        setSavedEval(res.saved_eval);
+        const runs = res.history && res.history.length > 0 ? res.history : res.saved_eval ? [res.saved_eval] : [];
+        setHistory(runs);
+        setSelectedIdx(0);
         setDatasetTotal(res.dataset_total);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load evaluation data.');
@@ -47,7 +49,8 @@ export function EvaluationPage() {
     setError(null);
     try {
       const res = await api.runEval(sampleLimit, useLive);
-      setLiveEval(res);
+      setHistory(res.history && res.history.length > 0 ? res.history : [res.result]);
+      setSelectedIdx(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Benchmark run failed.');
     } finally {
@@ -55,9 +58,10 @@ export function EvaluationPage() {
     }
   };
 
-  const active = liveEval || savedEval;
+  const active = history[selectedIdx] || null;
   const stateless = (active?.stateless as Record<string, unknown> | undefined) || {};
   const hindsight = (active?.hindsight as Record<string, unknown> | undefined) || {};
+  const isLiveRun = Boolean(active?.live_requested && active?.groq_configured);
 
   const chartData = active
     ? [
@@ -68,8 +72,8 @@ export function EvaluationPage() {
         },
         {
           metric: 'Recall / Detection',
-          Stateless: Number(stateless.recall ?? stateless.threat_detection_rate ?? 0),
-          Hindsight: Number(hindsight.recall ?? hindsight.threat_detection_rate ?? 0),
+          Stateless: Number(stateless.recall ?? stateless.detection_rate ?? stateless.threat_detection_rate ?? 0),
+          Hindsight: Number(hindsight.recall ?? hindsight.detection_rate ?? hindsight.threat_detection_rate ?? 0),
         },
         {
           metric: 'False Positive Rate',
@@ -113,6 +117,25 @@ export function EvaluationPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {history.length > 1 && (
+            <select
+              value={selectedIdx}
+              onChange={(e) => setSelectedIdx(Number(e.target.value))}
+              className="rounded-xl border border-[#B7FF35]/20 bg-[#0B1009] px-3.5 py-2 text-xs text-[#F5F7EF]"
+            >
+              {history.map((run, idx) => {
+                const liveTag = run.live_requested && run.groq_configured ? 'LIVE' : 'OFFLINE';
+                const size = String(run.sample_size ?? (run.stateless as Record<string, unknown>)?.total_evaluated ?? '?');
+                const ts = typeof run.generated_at === 'string' ? run.generated_at.slice(0, 16).replace('T', ' ') : `Run #${idx + 1}`;
+                return (
+                  <option key={idx} value={idx}>
+                    [{liveTag}] {size} alerts · {ts}
+                  </option>
+                );
+              })}
+            </select>
+          )}
+
           <select
             value={sampleLimit}
             onChange={(e) => setSampleLimit(Number(e.target.value))}
@@ -147,9 +170,22 @@ export function EvaluationPage() {
       {error && <ErrorBanner message={error} />}
 
       <GlassCard className="p-5">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[#B7FF35]" />
-          <SectionLabel>Anti-Leakage & Evaluation Methodology</SectionLabel>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[#B7FF35]" />
+            <SectionLabel>Anti-Leakage & Evaluation Methodology</SectionLabel>
+          </div>
+          {active && (
+            <span
+              className={`rounded-full border px-3 py-0.5 text-[11px] font-bold ${
+                isLiveRun
+                  ? 'border-[#B7FF35]/40 bg-[#142000] text-[#B7FF35]'
+                  : 'border-[#FF8A3D]/40 bg-[#FF8A3D]/10 text-[#FFA35C]'
+              }`}
+            >
+              {isLiveRun ? 'LIVE EVALUATION (Groq + Hindsight Cloud)' : 'OFFLINE BASELINE EVALUATION'}
+            </span>
+          )}
         </div>
         <p className="mt-2 text-xs leading-relaxed text-[#929B88]">
           Dataset: <strong className="text-[#F5F7EF]">{datasetTotal}</strong> synthetic alerts across{' '}
@@ -239,6 +275,65 @@ export function EvaluationPage() {
               </ResponsiveContainer>
             </div>
           </GlassCard>
+
+          {history.length > 0 && (
+            <GlassCard className="p-6">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-[#B7FF35]" />
+                <SectionLabel>Preserved Benchmark History ({history.length})</SectionLabel>
+              </div>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#B7FF35]/15 text-[11px] uppercase text-[#929B88]">
+                      <th className="py-2 pr-3">Mode</th>
+                      <th className="py-2 px-3">Sample</th>
+                      <th className="py-2 px-3">Stateless Recall</th>
+                      <th className="py-2 px-3">Hindsight Recall</th>
+                      <th className="py-2 px-3">Hindsight FPR</th>
+                      <th className="py-2 pl-3">MCS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#B7FF35]/8">
+                    {history.map((run, idx) => {
+                      const st = (run.stateless as Record<string, unknown>) || {};
+                      const hs = (run.hindsight as Record<string, unknown>) || {};
+                      const rmcs = (run.memory_contribution_score as Record<string, unknown>) || {};
+                      const live = Boolean(run.live_requested && run.groq_configured);
+                      return (
+                        <tr
+                          key={idx}
+                          onClick={() => setSelectedIdx(idx)}
+                          className={`cursor-pointer transition-colors ${
+                            selectedIdx === idx ? 'bg-[#142000]/70' : 'hover:bg-[#142000]/30'
+                          }`}
+                        >
+                          <td className="py-2.5 pr-3 font-semibold text-[#B7FF35]">
+                            {live ? 'LIVE' : 'OFFLINE'}
+                          </td>
+                          <td className="py-2.5 px-3 text-[#F5F7EF]">
+                            {String(run.sample_size ?? st.total_evaluated ?? 0)}
+                          </td>
+                          <td className="py-2.5 px-3 text-[#929B88]">
+                            {Number(st.recall ?? st.detection_rate ?? 0).toFixed(2)}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold text-[#E5FFB5]">
+                            {Number(hs.recall ?? hs.detection_rate ?? 0).toFixed(2)}
+                          </td>
+                          <td className="py-2.5 px-3 text-[#929B88]">
+                            {Number(hs.false_positive_rate ?? 0).toFixed(2)}
+                          </td>
+                          <td className="py-2.5 pl-3 font-semibold text-[#B7FF35]">
+                            {rmcs.overall_mcs != null ? Number(rmcs.overall_mcs).toFixed(4) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </GlassCard>
+          )}
 
           {cases.length > 0 && (
             <GlassCard className="p-6">
