@@ -2,6 +2,7 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from backend.schemas import Alert
 
 
 def render_timeline_and_metrics(service):

@@ -3,7 +3,6 @@ from dotenv import load_dotenv
 import streamlit as st
 
 load_dotenv(override=True)
-
 from backend.service import ThreatMindService
 from ui.workbench import render_workbench
 from ui.memory_view import render_memory_inspector
