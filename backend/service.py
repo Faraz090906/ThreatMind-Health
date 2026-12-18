@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INCIDENTS_PATH = PROJECT_ROOT / "data" / "incidents.json"
+RECALL_BUDGET_TOKENS = {"low": 700, "mid": 1800, "high": 3000}
 
 
 # ─────────────────────────────────────────────────────────────
@@ -400,6 +401,7 @@ class ThreatMindService:
         top_k: int,
         include_reflection: bool,
         warnings: List[str],
+        recall_budget: Optional[str] = None,
     ) -> Tuple[
         List[RecalledMemory],
         str,
@@ -426,7 +428,15 @@ class ThreatMindService:
         }
 
         try:
-            recalled_memories, memory_backend = self.memory.recall_related(alert, top_k=top_k)
+            chosen_budget = (recall_budget or ("high" if include_reflection else "mid")).strip().lower()
+            if chosen_budget not in RECALL_BUDGET_TOKENS:
+                chosen_budget = "high" if include_reflection else "mid"
+            recalled_memories, memory_backend = self.memory.recall_related(
+                alert,
+                top_k=top_k,
+                budget=chosen_budget,
+                split_by_verdict=True,
+            )
             memory_is_live = memory_backend == "hindsight_cloud"
             if memory_backend == "local_fallback":
                 warnings.append(
@@ -457,7 +467,7 @@ class ThreatMindService:
 
         if include_reflection and getattr(self.memory, "client", None) is not None:
             try:
-                reflection_info = self.memory.reflect_with_provenance()
+                reflection_info = self.memory.reflect_with_provenance(use_cache=True)
                 if reflection_info.get("is_cloud_reflection"):
                     reflection_text = str(reflection_info.get("text") or "")
                 elif reflection_info.get("error"):
@@ -557,6 +567,7 @@ class ThreatMindService:
         *,
         top_k: int = 6,
         include_reflection: bool = True,
+        recall_budget: Optional[str] = None,
         persist: bool = True,
     ) -> Dict[str, Any]:
         """Run deterministic checks and AI investigation(s) on an alert.
@@ -631,6 +642,10 @@ class ThreatMindService:
         # 2. Load historical alerts (excluding current/future, newest-first) & recall memory context
         history = self._safe_load_history(alert, warnings)
         hindsight_rule_flags = run_deterministic_checks(alert, history=history)
+        effective_budget = (recall_budget or ("high" if include_reflection else "mid")).strip().lower()
+        if effective_budget not in RECALL_BUDGET_TOKENS:
+            effective_budget = "high" if include_reflection else "mid"
+        effective_max_tokens = RECALL_BUDGET_TOKENS[effective_budget]
 
         (
             recalled_memories,
@@ -645,6 +660,7 @@ class ThreatMindService:
             top_k=top_k,
             include_reflection=include_reflection,
             warnings=warnings,
+            recall_budget=effective_budget,
         )
 
         # 3. Single-mode: HINDSIGHT only
@@ -702,6 +718,8 @@ class ThreatMindService:
                 "workflow_comparisons": workflow_comparisons,
                 "memory_backend": memory_backend,
                 "memory_is_live_hindsight": memory_is_live,
+                "recall_budget": effective_budget,
+                "recall_max_tokens": effective_max_tokens,
                 "reflection": reflection_text,
                 "reflection_info": reflection_info,
                 "agent_provider": hindsight_provider,
@@ -796,6 +814,9 @@ class ThreatMindService:
                         self._backend_meta_key(alert.alert_id), memory_backend
                     )
                     self.storage.set_demo_state(
+                        f"recall_budget:{alert.alert_id}", effective_budget
+                    )
+                    self.storage.set_demo_state(
                         self._stateless_flags_meta_key(alert.alert_id),
                         stateless_rule_flags.model_dump_json(),
                     )
@@ -832,6 +853,8 @@ class ThreatMindService:
             "workflow_comparisons": workflow_comparisons,
             "memory_backend": memory_backend,
             "memory_is_live_hindsight": memory_is_live,
+            "recall_budget": effective_budget,
+            "recall_max_tokens": effective_max_tokens,
             "reflection": reflection_text,
             "reflection_info": reflection_info,
             "providers": {
@@ -895,6 +918,9 @@ class ThreatMindService:
                 return None
             status = self.storage.get_alert_status(clean_id)
             stored_backend = self.storage.get_demo_state(self._backend_meta_key(clean_id))
+            stored_budget = (self.storage.get_demo_state(f"recall_budget:{clean_id}") or "high").lower()
+            if stored_budget not in RECALL_BUDGET_TOKENS:
+                stored_budget = "high"
             stored_stateless_flags_json = self.storage.get_demo_state(
                 self._stateless_flags_meta_key(clean_id)
             )
@@ -960,6 +986,8 @@ class ThreatMindService:
             "workflow_comparisons": workflow_comparisons,
             "memory_backend": memory_backend,
             "memory_is_live_hindsight": memory_backend == "hindsight_cloud",
+            "recall_budget": stored_budget,
+            "recall_max_tokens": RECALL_BUDGET_TOKENS[stored_budget],
             "reflection": dual.reflection,
             "warnings": warnings,
             "advisory_only": True,

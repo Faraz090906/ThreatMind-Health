@@ -17,6 +17,7 @@ def test_memory_round_trip(tmp_path):
     service.memory.client = None
     service.agent.client = None
     service.seed_demo_memory()
+    service.submit_analyst_verdict("INC-001", VerdictType.CONFIRMED_THREAT, "Seed oncology probe")
     result = service.investigate_alert("INC-002")
     assert result["stateless"]["mode"] == InvestigationMode.STATELESS.value
     assert result["memory_backend"] == "local_fallback"

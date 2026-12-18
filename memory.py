@@ -18,6 +18,7 @@ failures are mirrored locally and labeled honestly as ``local_fallback``.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -505,6 +506,16 @@ class ThreatMindMemory:
         }
 
         backend = "local_fallback"
+        retain_payload = f"{self.bank_id}|{fields['id']}|{verdict_value}|{resolved_note}|{content}"
+        retain_hash = hashlib.sha256(retain_payload.encode("utf-8")).hexdigest()
+        hash_key = f"retain_hash:{self.bank_id}:{fields['id']}"
+        existing_hash = self._get_state(hash_key)
+        expected_backend = "hindsight_cloud" if self._client is not None else "local_fallback"
+        if existing_hash == retain_hash:
+            for existing in reversed(self._list_local_records()):
+                if existing.alert_id == fields["id"] and existing.backend == expected_backend:
+                    return existing
+
         if self._client is not None:
             self.configure_bank()
             cloud_meta = _stringify_metadata(metadata)
@@ -554,43 +565,116 @@ class ThreatMindMemory:
             backend=backend,
         )
         record.id = self._save_local_record(record)
+        self._set_state(hash_key, retain_hash)
+        self._set_state(f"reflect_dirty:{self.bank_id}", "1")
         return record
 
     def build_recall_query(self, alert: Alert) -> str:
         fields = _alert_fields(alert)
-        return (
-            f"Find prior hospital security incidents, analyst verdicts, or clinical routines related to: {fields['title']}. "
-            f"Surface: {fields['surface']}. Account: {fields['account']}. App: {fields['app_id']}. "
-            f"Department: {fields['department']} -> {fields['target_department']}. Cohort: {fields['patient_cohort']}. "
-            f"External domain: {fields['external_domain']}. Event details: {fields['event'][:360]}"
-        )
+        segments: List[str] = []
+        if fields["account"]:
+            segments.append(f"account:{fields['account']}")
+        if fields["app_id"]:
+            segments.append(f"app:{fields['app_id']}")
+        if fields["patient_cohort"]:
+            segments.append(f"cohort:{fields['patient_cohort']}")
+        if fields["external_domain"]:
+            segments.append(f"domain:{fields['external_domain']}")
+        if fields["department"] or fields["target_department"]:
+            segments.append(f"dept:{fields['department']}->{fields['target_department']}")
+        if fields["phi_types"]:
+            segments.append(f"phi:{','.join(fields['phi_types'])}")
+        segments.append(f"surface:{fields['surface']}")
+        if fields["title"]:
+            segments.append(fields["title"])
+        if fields["event"]:
+            segments.append(fields["event"][:280])
+        return " | ".join(segments)
 
-    def recall_related(self, alert: Alert, top_k: int = 6) -> Tuple[List[RecalledMemory], str]:
-        return self.recall_by_query(self.build_recall_query(alert), top_k=top_k, alert=alert)
+    def recall_related(
+        self,
+        alert: Alert,
+        top_k: int = 6,
+        *,
+        budget: str = "mid",
+        split_by_verdict: bool = True,
+    ) -> Tuple[List[RecalledMemory], str]:
+        query = self.build_recall_query(alert)
+        if self._client is not None and split_by_verdict and top_k >= 2:
+            threat_k = max(1, top_k // 2)
+            routine_k = max(1, top_k - threat_k)
+            threats, t_backend = self.recall_by_query(
+                query,
+                top_k=threat_k,
+                alert=alert,
+                budget=budget,
+                tags=[VerdictType.CONFIRMED_THREAT.value],
+            )
+            threat_details = dict(self._last_recall_details)
+            routines, r_backend = self.recall_by_query(
+                query,
+                top_k=routine_k,
+                alert=alert,
+                budget=budget,
+                tags=[VerdictType.FALSE_POSITIVE.value],
+            )
+            routine_details = dict(self._last_recall_details)
+            if t_backend == "hindsight_cloud" or r_backend == "hindsight_cloud":
+                merged: Dict[str, RecalledMemory] = {}
+                merged_details: Dict[str, Dict[str, Any]] = {}
+                for mem in [*threats, *routines]:
+                    if mem.incident_id not in merged:
+                        merged[mem.incident_id] = mem
+                        if mem.incident_id in threat_details:
+                            merged_details[mem.incident_id] = threat_details[mem.incident_id]
+                        elif mem.incident_id in routine_details:
+                            merged_details[mem.incident_id] = routine_details[mem.incident_id]
+                self._last_recall_details = merged_details
+                if merged:
+                    return list(merged.values())[:top_k], "hindsight_cloud"
+        return self.recall_by_query(query, top_k=top_k, alert=alert, budget=budget)
 
     def recall_by_query(
         self,
         query: str,
         top_k: int = 6,
         alert: Optional[Alert] = None,
+        *,
+        budget: str = "mid",
+        max_tokens: Optional[int] = None,
+        tags: Optional[List[str]] = None,
     ) -> Tuple[List[RecalledMemory], str]:
         current_id = _alert_fields(alert)["id"] if alert is not None else None
         local_by_id = {r.alert_id: r for r in self._list_local_records()}
         self._last_recall_details = {}
+        budget_tokens = max_tokens or {"low": 700, "mid": 1800, "high": 3000}.get(budget, 1800)
 
         if self._client is not None:
             try:
                 try:
-                    response = self._client.recall(
-                        bank_id=self.bank_id,
-                        query=query,
-                        budget="mid",
-                        max_tokens=1800,
-                        include_entities=True,
-                        include_source_facts=True,
-                    )
+                    kwargs: Dict[str, Any] = {
+                        "bank_id": self.bank_id,
+                        "query": query,
+                        "budget": budget,
+                        "max_tokens": budget_tokens,
+                        "include_entities": True,
+                        "include_source_facts": True,
+                    }
+                    if tags:
+                        kwargs["tags"] = tags
+                    response = self._client.recall(**kwargs)
                 except TypeError:
-                    response = self._client.recall(bank_id=self.bank_id, query=query)
+                    try:
+                        response = self._client.recall(
+                            bank_id=self.bank_id,
+                            query=query,
+                            budget=budget,
+                            max_tokens=budget_tokens,
+                            include_entities=True,
+                            include_source_facts=True,
+                        )
+                    except TypeError:
+                        response = self._client.recall(bank_id=self.bank_id, query=query)
 
                 self._cloud_verified = True
                 self.last_error = ""
@@ -831,7 +915,14 @@ class ThreatMindMemory:
         cur_hour: Optional[int] = None
         if isinstance(alert.timestamp, datetime):
             cur_hour = alert.timestamp.hour
-        cur_domain = (cur["external_domain"] or "").strip().lower()
+        approved_internal = {
+            "ehr.hospital.internal",
+            "pacs.hospital.internal",
+            "sso.hospital.internal",
+            "fhir.hospital.internal",
+        }
+        raw_cur_domain = (cur["external_domain"] or "").strip().lower()
+        cur_domain = "" if raw_cur_domain in approved_internal else raw_cur_domain
         cur_phi = {p.lower() for p in cur["phi_types"] if p}
 
         for mem in memories:
@@ -857,7 +948,8 @@ class ThreatMindMemory:
             if cur["app_id"] and mem.app_id and cur["app_id"].lower() == mem.app_id.lower():
                 matched.append(f"app:{mem.app_id}")
 
-            prev_domain = (mem.external_domain or str(local_meta.get("external_domain") or "")).strip().lower()
+            raw_prev_domain = (mem.external_domain or str(local_meta.get("external_domain") or "")).strip().lower()
+            prev_domain = "" if raw_prev_domain in approved_internal else raw_prev_domain
             if cur_domain == prev_domain:
                 if cur_domain:
                     matched.append(f"destination:{cur_domain}")
@@ -1109,11 +1201,30 @@ class ThreatMindMemory:
             )
         return result
 
-    def reflect_with_provenance(self, query: Optional[str] = None) -> Dict[str, Any]:
+    def reflect_with_provenance(
+        self,
+        query: Optional[str] = None,
+        *,
+        use_cache: bool = False,
+    ) -> Dict[str, Any]:
         """Run Hindsight Cloud reflect() and return text + source-fact provenance.
 
         Only marks ``is_cloud_reflection=True`` when Hindsight Cloud genuinely produced it.
+        When ``use_cache=True`` and no new retentions occurred since the last reflection,
+        returns the cached cloud reflection to avoid redundant API calls.
         """
+        cache_key = f"reflect_cache:{self.bank_id}"
+        dirty_key = f"reflect_dirty:{self.bank_id}"
+        if use_cache and query is None and self._get_state(dirty_key, "1") == "0":
+            raw_cached = self._get_state(cache_key)
+            if raw_cached:
+                try:
+                    cached = json.loads(raw_cached)
+                    if isinstance(cached, dict) and cached.get("is_cloud_reflection"):
+                        return {**cached, "cached": True}
+                except ValueError:
+                    pass
+
         prompt = query or (
             "Synthesize retained healthcare security incidents into 4 concise sections: "
             "(1) Recurring suspicious access behaviors & multi-step PHI sequences; "
@@ -1145,14 +1256,19 @@ class ThreatMindMemory:
                         based_dirs.append(str(getattr(d, "name", getattr(d, "content", d))))
                 if text:
                     self.last_error = ""
-                    return {
+                    result_payload = {
                         "text": str(text).strip(),
                         "backend": "hindsight_cloud",
                         "is_cloud_reflection": True,
                         "based_on_memories": based_mems,
                         "based_on_directives": based_dirs,
                         "error": "",
+                        "cached": False,
                     }
+                    if query is None:
+                        self._set_state(cache_key, json.dumps(result_payload))
+                        self._set_state(dirty_key, "0")
+                    return result_payload
             except Exception as exc:
                 self._cloud_verified = False
                 self.last_error = f"Hindsight reflect error: {exc}"
