@@ -332,7 +332,8 @@ class ThreatMindMemory:
         except ImportError:  # pragma: no cover
             pass
         self.storage = storage
-        self.api_key = api_key if api_key is not None else os.getenv("HINDSIGHT_API_KEY", "")
+        raw_api_key = api_key if api_key is not None else os.getenv("HINDSIGHT_API_KEY", "")
+        self.api_key = (raw_api_key or "").strip()
         self.base_url = (base_url or os.getenv("HINDSIGHT_BASE_URL", "https://api.hindsight.vectorize.io")).rstrip("/")
         self.bank_id = bank_id or os.getenv("HINDSIGHT_BANK_ID", "threatmind-health-soc-v1")
         saved_bank = "" if bank_id else self._get_state("active_bank_id", "")
@@ -399,11 +400,23 @@ class ThreatMindMemory:
             hits = self._stats["cache_hits"]
             misses = self._stats["cache_misses"]
             total_cache = hits + misses
+            cache_entries = (
+                self.storage.count_recall_cache(self.bank_id)
+                if hasattr(self.storage, "count_recall_cache")
+                else 0
+            )
             return {
                 **self._stats,
                 "cache_hit_rate": round(hits / total_cache, 3) if total_cache else 0.0,
                 "cache_ttl_seconds": self.cache_ttl_seconds,
+                "recall_cache_entries": cache_entries,
             }
+
+    def sweep_expired_cache(self) -> int:
+        """Sweep expired rows from the dedicated SQLite recall cache table."""
+        if hasattr(self.storage, "sweep_expired_recall_cache"):
+            return int(self.storage.sweep_expired_recall_cache(time.time()))
+        return 0
 
     def recall_structured(
         self,
@@ -455,7 +468,27 @@ class ThreatMindMemory:
         except ValueError:
             nxt = "1"
         self._set_state(f"memory_version:{self.bank_id}", nxt)
+        if hasattr(self.storage, "invalidate_recall_cache"):
+            self.storage.invalidate_recall_cache(self.bank_id)
         return nxt
+
+    def _read_recall_cache(self, cache_key: str) -> Optional[str]:
+        if hasattr(self.storage, "get_recall_cache"):
+            return self.storage.get_recall_cache(cache_key, time.time())
+        return self._get_state(cache_key) or None
+
+    def _write_recall_cache(self, cache_key: str, payload: Dict[str, Any]) -> None:
+        raw = json.dumps(payload)
+        if hasattr(self.storage, "set_recall_cache"):
+            self.storage.set_recall_cache(
+                cache_key=cache_key,
+                bank_id=self.bank_id,
+                memory_version=self._memory_version(),
+                payload_json=raw,
+                expires_at=time.time() + self.cache_ttl_seconds,
+            )
+            return
+        self._set_state(cache_key, raw)
 
     def configure_bank(self) -> Dict[str, bool]:
         """Configure bank mission and clinical advisory directive on Hindsight Cloud (idempotent)."""
@@ -636,6 +669,7 @@ class ThreatMindMemory:
                         metadata=cloud_meta,
                         entities=entities,
                         tags=[fields["surface"], verdict_value],
+                        update_mode="replace",
                     )
                     if getattr(response, "success", False) is True:
                         backend = "hindsight_cloud"
@@ -646,7 +680,16 @@ class ThreatMindMemory:
                         self.last_error = "Hindsight retain returned success=False; saved locally."
                 except TypeError:
                     try:
-                        response = self._client.retain(bank_id=self.bank_id, content=content, metadata=cloud_meta)
+                        response = self._client.retain(
+                            bank_id=self.bank_id,
+                            content=content,
+                            context=context,
+                            timestamp=fields["timestamp"],
+                            document_id=fields["id"],
+                            metadata=cloud_meta,
+                            entities=entities,
+                            tags=[fields["surface"], verdict_value],
+                        )
                         if getattr(response, "success", False) is True:
                             backend = "hindsight_cloud"
                             self._cloud_verified = True
@@ -654,6 +697,19 @@ class ThreatMindMemory:
                         else:
                             self._cloud_verified = False
                             self.last_error = "Hindsight retain returned success=False; saved locally."
+                    except TypeError:
+                        try:
+                            response = self._client.retain(bank_id=self.bank_id, content=content, metadata=cloud_meta)
+                            if getattr(response, "success", False) is True:
+                                backend = "hindsight_cloud"
+                                self._cloud_verified = True
+                                self.last_error = ""
+                            else:
+                                self._cloud_verified = False
+                                self.last_error = "Hindsight retain returned success=False; saved locally."
+                        except Exception as exc:
+                            self._cloud_verified = False
+                            self.last_error = f"Hindsight retain error: {exc}"
                     except Exception as exc:
                         self._cloud_verified = False
                         self.last_error = f"Hindsight retain error: {exc}"
@@ -722,7 +778,7 @@ class ThreatMindMemory:
         ).hexdigest()[:24]
         cache_key = f"recall_cache:{self.bank_id}:{cache_sig}"
         if use_cache:
-            raw_cached = self._get_state(cache_key)
+            raw_cached = self._read_recall_cache(cache_key)
             if raw_cached:
                 try:
                     cached = json.loads(raw_cached)
@@ -776,7 +832,11 @@ class ThreatMindMemory:
                 if (t_backend == "hindsight_cloud" or r_backend == "hindsight_cloud")
                 else ("hindsight_cloud_mirror" if (t_backend == "hindsight_cloud_mirror" or r_backend == "hindsight_cloud_mirror") else "local_fallback")
             )
-            if merged:
+            has_untagged_local = any(
+                str(r.verdict or "").upper() not in {VerdictType.CONFIRMED_THREAT.value, VerdictType.FALSE_POSITIVE.value}
+                for r in self._list_local_records()
+            )
+            if merged or not has_untagged_local:
                 result_list = list(merged.values())[:top_k]
                 meta = {
                     "budget": budget,
@@ -789,15 +849,15 @@ class ThreatMindMemory:
                 }
                 self._last_recall_meta = meta
                 if use_cache and not self.last_error:
-                    self._set_state(
+                    self._write_recall_cache(
                         cache_key,
-                        json.dumps({
+                        {
                             "cached_at": time.time(),
                             "backend": resolved_backend,
                             "memories": [m.model_dump(mode="json") for m in result_list],
                             "details": self._last_recall_details,
                             "meta": meta,
-                        }),
+                        },
                     )
                 return result_list, resolved_backend
 
@@ -813,15 +873,15 @@ class ThreatMindMemory:
         }
         self._last_recall_meta = meta
         if use_cache and not self.last_error:
-            self._set_state(
+            self._write_recall_cache(
                 cache_key,
-                json.dumps({
+                {
                     "cached_at": time.time(),
                     "backend": backend,
                     "memories": [m.model_dump(mode="json") for m in mems],
                     "details": self._last_recall_details,
                     "meta": meta,
-                }),
+                },
             )
         return mems, backend
 
@@ -847,7 +907,7 @@ class ThreatMindMemory:
         if self._client is not None:
             with self._lock:
                 self._stats["cloud_recall_calls"] += 1
-            tag_filter_mode = "cloud_tags" if tag_set else "unfiltered"
+            tag_filter_mode = "cloud_tags_strict" if tag_set else "unfiltered"
             try:
                 try:
                     kwargs: Dict[str, Any] = {
@@ -858,22 +918,39 @@ class ThreatMindMemory:
                         "include_entities": True,
                         "include_source_facts": True,
                     }
+                    if cutoff_dt is not None:
+                        kwargs["query_timestamp"] = cutoff_dt.isoformat()
                     if tags:
                         kwargs["tags"] = tags
+                        kwargs["tags_match"] = "any_strict"
                     response = self._client.recall(**kwargs)
                 except TypeError:
-                    tag_filter_mode = "local_postfilter" if tag_set else "unfiltered"
+                    tag_filter_mode = "cloud_tags" if tag_set else "unfiltered"
                     try:
-                        response = self._client.recall(
-                            bank_id=self.bank_id,
-                            query=query,
-                            budget=budget,
-                            max_tokens=budget_tokens,
-                            include_entities=True,
-                            include_source_facts=True,
-                        )
+                        fallback_kwargs: Dict[str, Any] = {
+                            "bank_id": self.bank_id,
+                            "query": query,
+                            "budget": budget,
+                            "max_tokens": budget_tokens,
+                            "include_entities": True,
+                            "include_source_facts": True,
+                        }
+                        if tags:
+                            fallback_kwargs["tags"] = tags
+                        response = self._client.recall(**fallback_kwargs)
                     except TypeError:
-                        response = self._client.recall(bank_id=self.bank_id, query=query)
+                        tag_filter_mode = "local_postfilter" if tag_set else "unfiltered"
+                        try:
+                            response = self._client.recall(
+                                bank_id=self.bank_id,
+                                query=query,
+                                budget=budget,
+                                max_tokens=budget_tokens,
+                                include_entities=True,
+                                include_source_facts=True,
+                            )
+                        except TypeError:
+                            response = self._client.recall(bank_id=self.bank_id, query=query)
 
                 self._cloud_verified = True
                 self.last_error = ""
@@ -911,11 +988,9 @@ class ThreatMindMemory:
                         prev_detail["hindsight_entities"] = merged_ents
                         prev_detail["fact_count"] = prev_detail.get("fact_count", 1) + 1
                         self._last_recall_details[mem.incident_id] = prev_detail
-                    else:
+                    elif len(deduped) < max(0, top_k):
                         deduped[mem.incident_id] = mem
                         self._last_recall_details[mem.incident_id] = detail
-                    if len(deduped) >= max(0, top_k):
-                        break
 
                 memories = list(deduped.values())
                 self._last_recall_meta = {"budget": budget, "tag_filter_mode": tag_filter_mode}
@@ -1403,20 +1478,23 @@ class ThreatMindMemory:
                     ("account", "account_id", 0.45),
                     ("external_domain", "external_domain", 0.40),
                     ("patient_cohort", "patient_cohort", 0.35),
-                    ("app_id", "app_id", 0.25),
-                    ("target_department", "target_department", 0.22),
-                    ("department", "department", 0.15),
-                    ("event_type", "event_type", 0.12),
+                    ("app_id", "app_id", 0.28),
+                    ("surface", "surface", 0.22),
+                    ("target_department", "target_department", 0.20),
+                    ("department", "department", 0.14),
+                    ("event_type", "event_type", 0.14),
                 )
                 for field_key, meta_key, weight in entity_pairs:
                     value = str(fields.get(field_key) or "").strip()
                     if value and value.lower() == str(meta.get(meta_key, "")).strip().lower():
                         score += weight
             if score >= 0.14:
-                scored.append((min(round(score, 3), 0.99), record))
+                # Keep raw score uncapped during sorting so strong multi-attribute matches outrank partial ties.
+                scored.append((round(score, 4), record))
         scored.sort(key=lambda pair: pair[0], reverse=True)
         result: List[RecalledMemory] = []
-        for score, record in scored[: max(0, top_k)]:
+        for raw_score, record in scored[: max(0, top_k)]:
+            score = min(round(raw_score, 3), 0.99)
             meta = _record_metadata(record.content, record.metadata)
             self._last_recall_details[record.alert_id] = {
                 "incident_id": record.alert_id,
@@ -1475,12 +1553,23 @@ class ThreatMindMemory:
             "Treat all memories as supporting context for human review, never proof."
         )
         if self._client is not None:
+            with self._lock:
+                self._stats["reflect_calls"] += 1
             self.configure_bank()
             try:
                 try:
-                    response = self._client.reflect(bank_id=self.bank_id, query=prompt, include_facts=True)
+                    response = self._client.reflect(
+                        bank_id=self.bank_id,
+                        query=prompt,
+                        budget="mid",
+                        include_facts=True,
+                        apply_all_directives=True,
+                    )
                 except TypeError:
-                    response = self._client.reflect(bank_id=self.bank_id, query=prompt)
+                    try:
+                        response = self._client.reflect(bank_id=self.bank_id, query=prompt, include_facts=True)
+                    except TypeError:
+                        response = self._client.reflect(bank_id=self.bank_id, query=prompt)
                 self._cloud_verified = True
                 text = _value(response, "text", default=None)
                 if text is None and isinstance(response, dict):

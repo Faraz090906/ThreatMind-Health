@@ -215,6 +215,22 @@ CREATE TABLE IF NOT EXISTS hospital_replenishment_requests (
     FOREIGN KEY(item_id) REFERENCES hospital_inventory(item_id) ON DELETE CASCADE,
     FOREIGN KEY(requester_id) REFERENCES hospital_accounts(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS hospital_inventory_ledger (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    delta INTEGER NOT NULL,
+    quantity_after INTEGER NOT NULL,
+    actor_id TEXT NOT NULL,
+    request_id TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    timestamp TEXT NOT NULL,
+    FOREIGN KEY(item_id) REFERENCES hospital_inventory(item_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS hospital_outbox_archive (
+    id TEXT PRIMARY KEY,
+    alert_json TEXT NOT NULL,
+    archived_at TEXT NOT NULL
+);
 
 -- ── Chatbot Conversations (Isolated Per User; Separate from SOC) ─
 -- Per-user isolated chat audit metadata (no raw prompts/PHI)
@@ -341,6 +357,15 @@ CREATE INDEX IF NOT EXISTS idx_hosp_docs_dept ON hospital_documents(department);
 CREATE INDEX IF NOT EXISTS idx_hosp_inv_dept ON hospital_inventory(department);
 CREATE INDEX IF NOT EXISTS idx_hosp_labs_pat ON hospital_lab_orders(patient_id);
 CREATE INDEX IF NOT EXISTS idx_hosp_tasks_acct ON hospital_care_tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_hosp_accounts_role_dept ON hospital_accounts(role, department, approved);
+CREATE INDEX IF NOT EXISTS idx_hosp_assign_patient ON hospital_assignments(patient_id);
+CREATE INDEX IF NOT EXISTS idx_hosp_appts_patient_sched ON hospital_appointments(patient_id, scheduled_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hosp_consult_patient_ts ON hospital_consultations(patient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hosp_reports_patient_ts ON hospital_reports(patient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hosp_rx_patient_ts ON hospital_prescriptions(patient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hosp_img_patient_ts ON hospital_imaging_reports(patient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hosp_patients_dept ON hospital_patients(department);
+CREATE INDEX IF NOT EXISTS idx_hosp_ledger_item_ts ON hospital_inventory_ledger(item_id, timestamp DESC);
 """
 
 # Documented FHIR R4-style resources backed by relational SQLite tables.
@@ -416,6 +441,10 @@ class HospitalService:
         self._db = sqlite3.connect(str(db_path), check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON;")
+        # Enable WAL mode on file-backed SQLite DBs for high concurrency at 1,000+ user scale.
+        if str(db_path) != ":memory:":
+            self._db.execute("PRAGMA journal_mode = WAL;")
+            self._db.execute("PRAGMA synchronous = NORMAL;")
         self._lock = threading.RLock()
         self._dummy_hash = _password_hash(secrets.token_urlsafe(32))
         self.soc = soc
@@ -510,26 +539,26 @@ class HospitalService:
                     for d in catalog["documents"]
                 ],
             )
-        if db.execute("SELECT COUNT(*) FROM hospital_inventory").fetchone()[0] == 0:
-            db.executemany(
-                "INSERT OR IGNORE INTO hospital_inventory VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    (
-                        it["item_id"],
-                        it["item_name"],
-                        it["category"],
-                        it["department"],
-                        it["storage_location"],
-                        int(it["quantity_available"]),
-                        int(it["reorder_threshold"]),
-                        it["supplier_ref"],
-                        it["approval_status"],
-                        it["maintenance_status"],
-                        now,
-                    )
-                    for it in catalog["inventory"]
-                ],
-            )
+        # Use INSERT OR IGNORE so existing DBs seamlessly receive newly added catalog items without overwriting live stock.
+        db.executemany(
+            "INSERT OR IGNORE INTO hospital_inventory VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    it["item_id"],
+                    it["item_name"],
+                    it["category"],
+                    it["department"],
+                    it["storage_location"],
+                    int(it["quantity_available"]),
+                    int(it["reorder_threshold"]),
+                    it["supplier_ref"],
+                    it["approval_status"],
+                    it["maintenance_status"],
+                    now,
+                )
+                for it in catalog["inventory"]
+            ],
+        )
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
@@ -1894,6 +1923,97 @@ class HospitalService:
             self._audit(db, actor["id"], "replenishment_approved", request_id=request_id, item_id=row["item_id"])
             return {"id": request_id, "item_id": row["item_id"], "status": "APPROVED", "approved_by": actor["id"]}
 
+    def receive_replenishment(self, token: str, request_id: str) -> dict[str, Any]:
+        """Step 3 of inventory workflow (APPROVED -> RECEIVED): atomically increment stock and append ledger row."""
+        now = utc_now().isoformat()
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] not in INVENTORY_MANAGE_ROLES:
+                raise PermissionError("Inventory Manager or Hospital Administrator required to receive stock.")
+            db.execute("BEGIN IMMEDIATE")
+            req = db.execute("SELECT * FROM hospital_replenishment_requests WHERE id=?", (request_id,)).fetchone()
+            if not req or req["status"] != "APPROVED" or not req["approved_by"]:
+                raise ValueError("Approved replenishment request not found.")
+            item = db.execute("SELECT quantity_available FROM hospital_inventory WHERE item_id=?", (req["item_id"],)).fetchone()
+            if not item:
+                raise LookupError(f"Inventory item '{req['item_id']}' not found.")
+            delta = int(req["quantity_requested"])
+            new_qty = int(item["quantity_available"]) + delta
+            db.execute(
+                "UPDATE hospital_inventory SET quantity_available=?, last_updated=? WHERE item_id=?",
+                (new_qty, now, req["item_id"]),
+            )
+            db.execute(
+                "UPDATE hospital_replenishment_requests SET status='RECEIVED' WHERE id=?",
+                (request_id,),
+            )
+            ledger_id = f"LED-{uuid4().hex[:10].upper()}"
+            db.execute(
+                "INSERT INTO hospital_inventory_ledger VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (ledger_id, req["item_id"], delta, new_qty, actor["id"], request_id, req["reason"] or "Replenishment received", now),
+            )
+            self._audit(
+                db,
+                actor["id"],
+                "replenishment_received",
+                request_id=request_id,
+                item_id=req["item_id"],
+                delta=delta,
+                quantity_after=new_qty,
+                ledger_id=ledger_id,
+            )
+            return {
+                "id": request_id,
+                "item_id": req["item_id"],
+                "status": "RECEIVED",
+                "delta": delta,
+                "quantity_after": new_qty,
+                "ledger_id": ledger_id,
+                "received_at": now,
+            }
+
+    def list_inventory_ledger(self, token: str, item_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        """Return immutable stock movement ledger entries for authorized staff."""
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] not in INVENTORY_READ_ROLES:
+                raise PermissionError("Authorized staff role required.")
+            lim = max(1, min(int(limit), 500))
+            if item_id:
+                rows = db.execute(
+                    "SELECT * FROM hospital_inventory_ledger WHERE item_id=? ORDER BY timestamp DESC LIMIT ?",
+                    (item_id, lim),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT * FROM hospital_inventory_ledger ORDER BY timestamp DESC LIMIT ?",
+                    (lim,),
+                ).fetchall()
+            return [dict(r) for r in rows]
+
+    def archive_routine_outbox(self, token: str, *, older_than_days: int = 30) -> dict[str, Any]:
+        """Archive delivered routine (`outcome=allowed`) outbox rows older than N days to keep active SOC fast."""
+        cutoff = (utc_now() - timedelta(days=max(0, int(older_than_days)))).isoformat()
+        now = utc_now().isoformat()
+        with self._transaction() as db:
+            admin = self._admin(db, token)
+            rows = db.execute("SELECT id, alert_json FROM hospital_outbox WHERE delivered=1").fetchall()
+            to_archive: list[tuple[str, str, str]] = []
+            for r in rows:
+                try:
+                    payload = json.loads(r["alert_json"])
+                    meta = payload.get("metadata") or {}
+                    ts = str(payload.get("timestamp") or "")
+                    if str(meta.get("outcome", "")).lower() == "allowed" and ts and ts <= cutoff:
+                        to_archive.append((r["id"], r["alert_json"], now))
+                except Exception:
+                    continue
+            if to_archive:
+                db.executemany("INSERT OR IGNORE INTO hospital_outbox_archive VALUES (?, ?, ?)", to_archive)
+                db.executemany("DELETE FROM hospital_outbox WHERE id=?", [(row[0],) for row in to_archive])
+            self._audit(db, admin["id"], "outbox_archived", archived_count=len(to_archive), older_than_days=older_than_days)
+            return {"archived_count": len(to_archive), "cutoff": cutoff}
+
     def list_replenishment_requests(self, token: str) -> list[dict[str, Any]]:
         with self._transaction() as db:
             actor = self._identity(db, token)
@@ -1985,8 +2105,14 @@ class HospitalService:
                         )
                     )
             stock = [
-                dict(r)
-                for r in db.execute("SELECT * FROM hospital_inventory WHERE lower(department)='pharmacy' ORDER BY item_id")
+                {
+                    **dict(r),
+                    "below_threshold": int(r["quantity_available"]) <= int(r["reorder_threshold"]),
+                }
+                for r in db.execute(
+                    "SELECT * FROM hospital_inventory WHERE lower(department)='pharmacy' "
+                    "ORDER BY length(item_id), item_id"
+                )
             ]
         self.flush_security_events()
         if denied:
@@ -3075,6 +3201,7 @@ class HospitalService:
         *,
         recall_budget: str | None = None,
         include_reflection: bool = False,
+        auto_triage: bool = False,
     ) -> dict[str, Any]:
         with self._transaction() as db:
             admin = self._admin(db, token)
@@ -3090,10 +3217,56 @@ class HospitalService:
             alert_id,
             recall_budget=recall_budget,
             include_reflection=include_reflection,
+            auto_triage=auto_triage,
         )
         with self._transaction() as db:
-            self._audit(db, actor_id, "investigation_requested", alert_id=alert_id, recall_budget=recall_budget or "default")
+            self._audit(
+                db,
+                actor_id,
+                "investigation_triaged_skip" if result.get("skipped") else "investigation_requested",
+                alert_id=alert_id,
+                recall_budget=recall_budget or "default",
+                auto_triage=auto_triage,
+            )
         return result
+
+    def triage_pending_events(self, token: str, *, max_events: int = 25) -> dict[str, Any]:
+        """Batch-triage recent hospital events: skip benign routine events, investigate only rule-triggered ones."""
+        with self._transaction() as db:
+            admin = self._admin(db, token)
+            rows = db.execute(
+                "SELECT id FROM hospital_outbox ORDER BY rowid DESC LIMIT ?",
+                (max(1, min(int(max_events), 100)),),
+            ).fetchall()
+            actor_id = admin["id"]
+        if self.soc is None:
+            raise RuntimeError("SOC service not configured.")
+        self.flush_security_events()
+        investigated_ids: list[str] = []
+        skipped_ids: list[str] = []
+        for row in rows:
+            aid = row["id"]
+            if self.soc.get_dual_investigation(aid) is not None:
+                continue
+            res = self.soc.investigate_alert(aid, include_reflection=False, auto_triage=True)
+            if res.get("skipped"):
+                skipped_ids.append(aid)
+            else:
+                investigated_ids.append(aid)
+        with self._transaction() as db:
+            self._audit(
+                db,
+                actor_id,
+                "batch_triage_completed",
+                investigated=len(investigated_ids),
+                skipped=len(skipped_ids),
+            )
+        return {
+            "investigated_count": len(investigated_ids),
+            "skipped_benign_count": len(skipped_ids),
+            "investigated_alert_ids": investigated_ids,
+            "skipped_alert_ids": skipped_ids,
+        }
 
     def submit_verdict(self, token: str, alert_id: str, verdict: str, note: str) -> dict[str, Any]:
         with self._transaction() as db:

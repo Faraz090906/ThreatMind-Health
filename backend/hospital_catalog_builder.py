@@ -139,8 +139,124 @@ def build_default_catalog() -> dict[str, Any]:
         {"item_id": "INV-PEDS-950", "item_name": "Pediatric Micro-Drip IV Administration Set", "category": "Pediatrics Consumable", "department": "Pediatrics", "storage_location": "Pediatrics Ward Supply 2", "quantity_available": 64, "reorder_threshold": 25, "supplier_ref": "SUP-CAREFLOW-04", "approval_status": "APPROVED", "maintenance_status": "OPERATIONAL"},
     ]
 
+    # Deterministically expand authoritative synthetic inventory to 252 items across all clinical departments
+    # (~15% intentionally below reorder threshold, ~10% MAINTENANCE_DUE for operational alerts).
+    dept_specs = [
+        ("SURG", "Surgery", "Surgical Consumable", "Sterile Core Rack", "SUP-STERILE-09", [
+            "Sterile Scalpel Blade Pack", "Laparoscopic Insufflation Tubing", "Hemostatic Clip Applier",
+            "Surgical Suction Canister", "Sterile Gown XL Pack", "Bipolar Forceps Tip",
+            "Endoscopic Specimen Bag", "Wound Protector Ring", "Surgical Skin Stapler",
+            "Arthroscopic Shaver Blade", "Sterile Bone Wax Pack", "Vascular Vessel Loop",
+            "OR Table Positioning Pad", "Sterile Irrigation Bulb", "Synthetic Mesh Patch",
+            "Electrocautery Pencil", "Surgical Light Handle Cover", "Sterile Mayo Stand Cover",
+            "Abdominal Retractor Blade", "Microvascular Clamp Set", "Operating Microscope Drape",
+        ]),
+        ("NURS", "General Medicine", "Nursing Supply", "Ward Supply Bay", "SUP-CAREFLOW-04", [
+            "Non-Sterile Nitrile Gloves (100ct)", "Alcohol Prep Swab Box", "Peripheral IV Catheter 20G",
+            "Transparent Film Dressing", "Chlorhexidine Skin Swab", "Disposable Blood Pressure Cuff",
+            "Thermometer Probe Covers", "Saline Flush Syringe 10mL", "Enteral Feeding Tube Kit",
+            "Urinary Catheterization Tray", "Pressure Relief Heel Boot", "Patient Transfer Slide Sheet",
+            "Oxygen Nasal Cannula", "Nebulizer Mask Kit", "Suction Catheter 14Fr",
+            "Specimen Biohazard Bag", "Telemetry Lead Wire Set", "Bedside Sharps Container",
+            "Sterile Gauze Sponge 4x4", "Elastic Compression Bandage", "Hypoallergenic Medical Tape",
+        ]),
+        ("PHARM", "Pharmacy", "Pharmacy Stock", "Central Pharmacy Vault", "SUP-PHARMA-12", [
+            "Synthetic Lisinopril 10 mg Pack", "Synthetic Losartan 50 mg Pack", "Synthetic Amlodipine 5 mg Pack",
+            "Synthetic Acetaminophen 500 mg Pack", "Synthetic Ibuprofen 400 mg Pack", "Synthetic Pantoprazole 40 mg Vial",
+            "Synthetic Ceftriaxone 1 g Vial", "Synthetic Azithromycin 250 mg Pack", "Synthetic Insulin Glargine Pen",
+            "Synthetic Heparin Flush Vial", "Synthetic Enoxaparin 40 mg Syringe", "Synthetic Ondansetron 4 mg Vial",
+            "Synthetic Furosemide 20 mg Pack", "Synthetic Levothyroxine 50 mcg Pack", "Synthetic Albuterol Inhaler",
+            "Synthetic Lactated Ringers 1L Bag", "Synthetic Dextrose 5% 500mL Bag", "Synthetic Potassium Chloride Vial",
+            "Synthetic Magnesium Sulfate Vial", "Synthetic Hydrocortisone 100 mg Vial", "Synthetic Vancomycin 1 g Vial",
+        ]),
+        ("LAB", "Laboratory", "Laboratory Reagent", "Lab Cold Room", "SUP-DIAGLAB-07", [
+            "Basic Metabolic Panel Cartridge", "Liver Function Enzyme Reagent", "Troponin-I Assay Cassette",
+            "HbA1c Immunoassay Kit", "Urinalysis Dipstick Vial", "Blood Culture Aerobic Bottle",
+            "Blood Culture Anaerobic Bottle", "PCR Extraction Buffer Pack", "Gram Stain Reagent Set",
+            "Microscope Slide Box (100ct)", "Pipette Filter Tips 200uL", "Electrolyte ISE Electrode",
+            "Lipid Panel Calibration Kit", "Thyroid TSH Assay Pack", "D-Dimer Quantitative Kit",
+            "Serum Separator Tubes (100ct)", "EDTA Lavender Tubes (100ct)", "Sodium Citrate Blue Tubes",
+            "Cryogenic Sample Storage Box", "Biosafety Cabinet HEPA Filter", "Automated Stainer Cartridge",
+        ]),
+        ("RAD", "Radiology", "Imaging Consumable", "Radiology Supply Suite", "SUP-IMAGING-03", [
+            "Ultrasound Acoustic Gel Bottle", "Sterile Ultrasound Probe Cover", "Gadolinium MRI Contrast Vial",
+            "Iodinated CT Contrast Bottle", "X-Ray Detector Protective Sleeve", "Mammography Compression Paddle",
+            "Interventional Biopsy Needle 18G", "Fluoroscopy C-Arm Drape", "MRI-Safe Earplug Dispenser",
+            "Radiation Dosimeter Badge Pack", "CT Injector Syringe 200mL", "Lead Thyroid Shield Collar",
+            "Portable X-Ray Grid Cassette", "Ultrasound Thermal Printer Roll", "PACS Diagnostic Monitor Calibrator",
+            "Angiography Guidewire 0.035in", "CT Table Cushion Pad", "MRI Knee Coil Cushion",
+            "Vascular Sheath Introducer 6Fr", "Contrast Warmer Cassette", "Radiology Positioning Sponge Set",
+        ]),
+        ("CARD", "Cardiology", "Cardiology Consumable", "Cath Lab Bay", "SUP-MEDTECH-01", [
+            "Diagnostic Angiography Catheter", "Coronary Inflation Device", "ECG Disposable Electrode Pack",
+            "Defibrillator Multifunction Pads", "Holter Monitor Patch Kit", "Radial Compression Wristband",
+            "Temporary Pacing Lead", "Cardiac Output Sensor Cable", "Echocardiography Probe Cover",
+            "Stress Test Lead Harness", "Pressure Manifold 3-Port", "Introducer Dilator Set",
+            "Hemodynamic Monitoring Tubing", "Balloon Inflation Syringe", "Coronary Guide Catheter",
+            "Cardiac Telemetry Battery Pack", "Cath Lab Sterile Table Drape", "Arterial Closure Device",
+            "Electrophysiology Patch Set", "Pericardiocentesis Tray", "Portable ECG Paper Roll",
+        ]),
+        ("ONC", "Oncology", "Oncology Consumable", "Oncology Infusion Bay", "SUP-PHARMA-12", [
+            "Implanted Port Huber Needle 20G", "Chemo-Rated Nitrile Gloves", "Closed-System Vial Adapter",
+            "Chemotherapy IV Tubing Set", "Hazardous Waste Sharps Bin", "Cold Cap Scalp Cooling Liner",
+            "Bone Marrow Biopsy Tray", "Infusion Chair IV Pole Clamp", "Filter Needle 5-Micron",
+            "Extravasation Antidote Kit", "Oncology Gown Impervious Pack", "Central Line Heparin Lock Kit",
+            "Cytotoxic Surface Wipe Pack", "Ambulatory Infusion Pump Bag", "Subcutaneous Infusion Set",
+            "Antiemetic Pre-Med Supply Pack", "Apheresis Collection Tubing", "Stem Cell Cryo Storage Bag",
+            "Oncology Lab Draw Transfer Kit", "Chemotherapy Spill Absorbent Pad", "Oral Oncology Handling Tray",
+        ]),
+        ("ICU", "Intensive Care", "ICU Consumable", "ICU Core Supply", "SUP-MEDTECH-01", [
+            "Ventilator Heated Wire Circuit", "Endotracheal Tube 7.5mm", "Closed Inline Suction System",
+            "Triple-Lumen Central Line Kit", "Arterial Line Radial Kit", "Continuous Renal Dialysis Filter",
+            "End-Tidal CO2 Sampling Line", "High-Flow Nasal Cannula Circuit", "Esophageal Temperature Probe",
+            "ICU Bedside Monitor ECG Cable", "Non-Invasive BiPAP Full Mask", "Tracheostomy Care Kit",
+            "Chest Tube Drainage System", "Bronchoscopy Adapter Swivel", "Hemodialysis Catheter Kit",
+            "ICP Monitoring Transducer", "Vasoactive Drug Smart Tubing", "Oral Care Suction Swab Kit",
+            "Bair Hugger Warming Blanket", "ABG Heparinized Syringe Pack", "ICU Delirium Sleep Mask Kit",
+        ]),
+        ("ER", "Emergency", "Emergency Supply", "Trauma Bay Cabinet", "SUP-CAREFLOW-04", [
+            "Cervical Spine Immobilizer Collar", "Intraosseous Vascular Access Kit", "Tourniquet Combat Application",
+            "Pelvic Binder Stabilization Belt", "Suture Laceration Repair Tray", "Burn Sterile Dressing Sheet",
+            "Bag-Valve-Mask Resuscitator", "Video Laryngoscope Blade #3", "Chest Decompression Needle 14G",
+            "Splint Moldable Aluminum Roll", "Emergency Cricothyrotomy Kit", "Nasal Packing Tamponade Kit",
+            "Gastric Lavage Tube 18Fr", "Ocular Irrigation Morgan Lens", "Trauma Shears Heavy Duty",
+            "Rapid Blood Warmer Tubing", "Portable Suction Canister Kit", "Pediatric Broselow Tape Kit",
+            "Anaphylaxis Autoinjector Trainer", "Point-of-Care Glucose Strips", "Fracture Traction Splint",
+        ]),
+        ("PEDS", "Pediatrics", "Pediatrics Supply", "Pediatrics Ward Supply", "SUP-CAREFLOW-04", [
+            "Pediatric Oxygen Mask Small", "Neonatal Heel Lancet Pack", "Pediatric Blood Pressure Cuff S",
+            "Oral Medication Dosing Syringe", "Pediatric IV Stabilization Board", "Infant Phototherapy Eye Shield",
+            "Pediatric Pulse Ox Wrap Sensor", "Neonatal Umbilical Catheter Kit", "Pediatric Nebulizer Duck Mask",
+            "Infant Digital Scale Liner", "Pediatric Lumbar Puncture Tray", "Pediatric Nasal Aspirator Bulb",
+            "Neonatal Incubator Humidity Filter", "Pediatric Enteral Extension Set", "Child-Safe Thermometry Probe",
+            "Pediatric Cast Padding Roll", "Infant Suction Trap 40mL", "Pediatric Vein Finder Sleeve",
+            "Neonatal CPAP Nasal Prongs", "Pediatric Crutch Pair Adjustable", "Pediatric Comfort Care Kit",
+        ]),
+    ]
+
+    for code, dept, cat, loc_prefix, supplier, names in dept_specs:
+        for idx, item_name in enumerate(names, start=1):
+            item_num = 1000 + idx
+            # Deterministic threshold/quantity mix: ~15% low stock, ~10% maintenance_due
+            threshold = 10 + (idx % 5) * 5
+            is_low = (idx % 7 == 0)
+            qty = max(1, threshold - 3) if is_low else threshold + 15 + (idx * 3)
+            maint = "MAINTENANCE_DUE" if (idx % 10 == 0) else ("CALIBRATED" if idx % 4 == 0 else "OPERATIONAL")
+            inventory.append({
+                "item_id": f"INV-{code}-{item_num}",
+                "item_name": f"{item_name} (Synthetic)",
+                "category": cat,
+                "department": dept,
+                "storage_location": f"{loc_prefix} {(idx % 4) + 1}",
+                "quantity_available": qty,
+                "reorder_threshold": threshold,
+                "supplier_ref": supplier,
+                "approval_status": "APPROVED",
+                "maintenance_status": maint,
+            })
+
     return {
-        "schema_version": "2.0",
+        "schema_version": "2.1",
         "synthetic_only": True,
         "departments": departments,
         "integrations": integrations,

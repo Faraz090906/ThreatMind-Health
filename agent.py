@@ -158,9 +158,10 @@ class ThreatMindAgent:
         model: Optional[str] = None,
         fallback_model: Optional[str] = None,
     ) -> None:
-        key = api_key if api_key is not None else os.getenv("GROQ_API_KEY", "")
-        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-        self.fallback_model = fallback_model or os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")
+        raw_key = api_key if api_key is not None else os.getenv("GROQ_API_KEY", "")
+        key = (raw_key or "").strip()
+        self.model = (model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")).strip()
+        self.fallback_model = (fallback_model or os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")).strip()
         self.last_error: str = ""
         self.last_provider: str = "uninitialized"
         self.last_usage: Dict[str, Any] = {
@@ -226,14 +227,16 @@ class ThreatMindAgent:
     def _call_groq(self, payload: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
         assert self.client is not None
         candidates: List[str] = []
-        for m in (self.model, self.fallback_model, "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
+        for m in (self.model, self.fallback_model, "openai/gpt-oss-20b", "llama-3.3-70b-versatile"):
             if m and m not in candidates:
                 candidates.append(m)
 
         errors: List[str] = []
-        user_content = json.dumps(payload, default=str)
+        user_content = json.dumps(payload, default=str, separators=(",", ":"))
         calls = 0
         retries = 0
+        total_prompt_toks = 0
+        total_comp_toks = 0
         t0 = time.perf_counter()
         max_out_tokens = int(os.getenv("GROQ_MAX_OUTPUT_TOKENS", "2048"))
         for model_name in candidates:
@@ -242,7 +245,7 @@ class ThreatMindAgent:
                 try:
                     kwargs: Dict[str, Any] = {
                         "model": model_name,
-                        "temperature": 0.15,
+                        "temperature": 0.1,
                         "max_tokens": max_out_tokens,
                         "messages": [
                             {"role": "system", "content": SYSTEM_PROMPT},
@@ -252,17 +255,17 @@ class ThreatMindAgent:
                     if use_json_mode:
                         kwargs["response_format"] = {"type": "json_object"}
                     response = self.client.chat.completions.create(**kwargs)
+                    usage = getattr(response, "usage", None)
+                    total_prompt_toks += int(getattr(usage, "prompt_tokens", 0) or 0)
+                    total_comp_toks += int(getattr(usage, "completion_tokens", 0) or 0)
                     content = response.choices[0].message.content or ""
                     parsed = _extract_json_object(content)
-                    usage = getattr(response, "usage", None)
-                    prompt_toks = int(getattr(usage, "prompt_tokens", 0) or 0)
-                    comp_toks = int(getattr(usage, "completion_tokens", 0) or 0)
                     self.last_usage = {
                         "groq_calls": calls,
                         "retries": retries,
-                        "input_tokens": prompt_toks,
-                        "output_tokens": comp_toks,
-                        "total_tokens": prompt_toks + comp_toks,
+                        "input_tokens": total_prompt_toks,
+                        "output_tokens": total_comp_toks,
+                        "total_tokens": total_prompt_toks + total_comp_toks,
                         "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                         "model_used": model_name,
                         "fallback_used": False,
@@ -279,9 +282,9 @@ class ThreatMindAgent:
                         self.last_usage = {
                             "groq_calls": calls,
                             "retries": retries,
-                            "input_tokens": 0,
-                            "output_tokens": 0,
-                            "total_tokens": 0,
+                            "input_tokens": total_prompt_toks,
+                            "output_tokens": total_comp_toks,
+                            "total_tokens": total_prompt_toks + total_comp_toks,
                             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                             "model_used": model_name,
                             "fallback_used": True,
@@ -297,9 +300,9 @@ class ThreatMindAgent:
         self.last_usage = {
             "groq_calls": calls,
             "retries": retries,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "total_tokens": 0,
+            "input_tokens": total_prompt_toks,
+            "output_tokens": total_comp_toks,
+            "total_tokens": total_prompt_toks + total_comp_toks,
             "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             "model_used": "",
             "fallback_used": True,
@@ -317,50 +320,64 @@ class ThreatMindAgent:
         workflow_comparisons: Optional[List[Dict[str, Any]]] = None,
     ) -> InvestigationReport:
         history = list(memories or [])[:4] if mode == InvestigationMode.HINDSIGHT else []
-        # Strip ground-truth metadata and alert_id from current evidence to prevent leakage.
-        evidence = {k: v for k, v in alert.for_llm().items() if k not in {"metadata", "alert_id"}}
-        compact_memories = [
-            {
-                "incident_id": m.incident_id,
-                "analyst_verdict": m.analyst_verdict.value if m.analyst_verdict else "UNREVIEWED",
-                "account": m.account,
-                "app_id": m.app_id,
-                "external_domain": m.external_domain,
-                "relevance_score": m.relevance_score,
-                "summary": m.summary[:280],
-            }
-            for m in history
-        ]
-        compact_expl = [
-            {
-                "incident_id": e.get("incident_id"),
-                "previous_verdict": e.get("previous_verdict"),
-                "overlapping_entities": e.get("overlapping_entities", []),
-                "why_relevant": e.get("why_relevant", ""),
-                "analyst_note": str(e.get("analyst_note", ""))[:160],
-            }
-            for e in (recall_explanations or [])[:4]
-        ] if mode == InvestigationMode.HINDSIGHT else []
-        compact_devs = [
-            {
-                "incident_id": c.get("incident_id"),
-                "previous_verdict": c.get("previous_verdict"),
-                "matched_attributes": c.get("matched_attributes", []),
-                "deviations": c.get("deviations", []),
-                "prior_verdict_cannot_auto_apply": c.get("prior_verdict_cannot_auto_apply", False),
-            }
-            for c in (workflow_comparisons or [])[:3]
-        ] if mode == InvestigationMode.HINDSIGHT else []
+        # Strip ground-truth metadata, alert_id, and empty/zero fields to minimize prompt tokens.
+        evidence = {
+            k: v
+            for k, v in alert.for_llm().items()
+            if k not in {"metadata", "alert_id"} and v not in (None, "", [], 0)
+        }
+        compact_rules: Dict[str, Any] = {
+            "triggered": rule_flags.triggered,
+            "patterns": rule_flags.suspicious_patterns[:6],
+        }
 
         payload: Dict[str, Any] = {
             "mode": mode.value,
             "current_alert": evidence,
-            "rule_flags": rule_flags.model_dump(mode="json"),
-            "historical_memories": compact_memories,
-            "memory_match_explanations": compact_expl,
-            "behavioural_deviations": compact_devs,
-            "reflection": reflection.strip()[:650] if mode == InvestigationMode.HINDSIGHT and reflection else "",
+            "rule_flags": compact_rules,
         }
+
+        if mode == InvestigationMode.HINDSIGHT:
+            # Merge memories, recall explanations, and behavioural deviations into ONE deduplicated list
+            # per incident_id (~40% fewer input tokens than sending 3 overlapping arrays).
+            expl_by_id = {str(e.get("incident_id")): e for e in (recall_explanations or []) if e.get("incident_id")}
+            dev_by_id = {str(c.get("incident_id")): c for c in (workflow_comparisons or []) if c.get("incident_id")}
+            unified_memories: List[Dict[str, Any]] = []
+            for m in history:
+                expl = expl_by_id.get(m.incident_id, {})
+                dev = dev_by_id.get(m.incident_id, {})
+                entry: Dict[str, Any] = {
+                    "incident_id": m.incident_id,
+                    "verdict": m.analyst_verdict.value if m.analyst_verdict else "UNREVIEWED",
+                    "relevance": m.relevance_score,
+                    "summary": m.summary[:240],
+                }
+                entities_ctx = {
+                    k: v
+                    for k, v in (
+                        ("account", m.account),
+                        ("app_id", m.app_id),
+                        ("domain", m.external_domain),
+                    )
+                    if v
+                }
+                if entities_ctx:
+                    entry["entities"] = entities_ctx
+                overlaps = dev.get("matched_attributes") or expl.get("overlapping_entities") or []
+                if overlaps:
+                    entry["matched"] = overlaps
+                if dev.get("deviations"):
+                    entry["deviations"] = dev["deviations"]
+                    entry["prior_verdict_cannot_auto_apply"] = bool(dev.get("prior_verdict_cannot_auto_apply", False))
+                note = str(dev.get("analyst_note") or expl.get("analyst_note") or "").strip()
+                if note:
+                    entry["analyst_note"] = note[:160]
+                unified_memories.append(entry)
+            payload["historical_memories"] = unified_memories
+            if reflection and reflection.strip():
+                payload["reflection"] = reflection.strip()[:500]
+        else:
+            payload["historical_memories"] = []
         if not self.client:
             return self._offline_report(alert, rule_flags, mode, history, reflection)
 
@@ -368,9 +385,22 @@ class ThreatMindAgent:
             raw, used_model = self._call_groq(payload)
             raw["alert_id"] = alert.alert_id
             raw["mode"] = mode
+            # Resilient schema normalization to prevent avoidable Pydantic retries on minor formatting drift.
+            raw_risk = str(raw.get("risk_level") or "MEDIUM").strip().upper()
+            raw["risk_level"] = raw_risk if raw_risk in RISK_RANK else RiskLevel.MEDIUM.value
             raw["confidence"] = _coerce_confidence(raw.get("confidence"), default=0.5)
+            for list_field in ("evidence", "hipaa_tags"):
+                val = raw.get(list_field)
+                if isinstance(val, str):
+                    raw[list_field] = [val.strip()] if val.strip() else []
+                elif isinstance(val, list):
+                    raw[list_field] = [str(item).strip() for item in val if str(item).strip()]
+                else:
+                    raw[list_field] = []
             raw["advisory_steps"] = _sanitize_advisory_steps(raw.get("advisory_steps"))
             raw["mitre_tags"] = _filter_mitre_tags(raw.get("mitre_tags"), alert.surface)
+            if isinstance(raw.get("reasoning_summary"), list):
+                raw["reasoning_summary"] = " ".join(str(x) for x in raw["reasoning_summary"])
 
             if mode == InvestigationMode.STATELESS:
                 raw["linked_past_incidents"] = []
@@ -380,12 +410,17 @@ class ThreatMindAgent:
                 raw["linked_past_incidents"] = [
                     str(i) for i in (raw.get("linked_past_incidents") or []) if str(i) in allowed
                 ]
-                if not raw.get("what_memory_changed"):
+                wmc = raw.get("what_memory_changed")
+                if isinstance(wmc, (list, dict)):
+                    wmc = json.dumps(wmc)
+                if not wmc or not str(wmc).strip():
                     raw["what_memory_changed"] = (
                         f"Consulted {len(history)} recalled memory item(s); human analyst verification required."
                         if history
                         else "No matching historical memories were recalled."
                     )
+                else:
+                    raw["what_memory_changed"] = str(wmc).strip()
 
             report = InvestigationReport.model_validate(raw)
             self.last_provider = f"groq:{used_model}"

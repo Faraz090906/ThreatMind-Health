@@ -557,6 +557,29 @@ class ThreatMindService:
         except (sqlite3.Error, OSError) as exc:
             raise StorageOperationError(f"Failed to list alerts: {exc}") from exc
 
+    def triage_alert(self, alert_or_id: str | Alert | Dict[str, Any]) -> Dict[str, Any]:
+        """Fast deterministic pre-investigation triage gate (0 Groq calls, 0 Hindsight calls).
+
+        Determines whether observable security rules fired so routine benign events do not
+        burn external LLM/memory quotas at 1,000+ user scale. Analysts can always override.
+        """
+        alert, _ = self._resolve_alert(alert_or_id)
+        warnings: List[str] = []
+        history = self._safe_load_history(alert, warnings)
+        flags = run_deterministic_checks(alert, history=history)
+        return {
+            "alert_id": alert.alert_id,
+            "should_investigate": flags.any_triggered,
+            "triggered_rules": flags.triggered,
+            "rule_flags": _serialize_rule_flags(flags),
+            "manual_override_available": True,
+            "reason": (
+                f"Deterministic rule(s) triggered: {', '.join(flags.triggered)}"
+                if flags.any_triggered
+                else "No deterministic security rules triggered; skipped LLM/Hindsight unless analyst overrides."
+            ),
+        }
+
     # ─────────────────────────────────────────────────────────
     # Investigation orchestration (STATELESS, HINDSIGHT, DUAL)
     # ─────────────────────────────────────────────────────────
@@ -569,8 +592,12 @@ class ThreatMindService:
         include_reflection: bool = True,
         recall_budget: Optional[str] = None,
         persist: bool = True,
+        auto_triage: bool = False,
     ) -> Dict[str, Any]:
         """Run deterministic checks and AI investigation(s) on an alert.
+
+        When `auto_triage=True` and zero deterministic rules trigger, skips Groq and Hindsight
+        calls cleanly while preserving manual analyst override (`auto_triage=False`).
 
         When `mode` is None (default) or "DUAL":
           - Runs STATELESS without historical context.
@@ -585,6 +612,22 @@ class ThreatMindService:
         alert, is_new_payload = self._resolve_alert(alert_or_id)
         warnings: List[str] = []
         errors: Dict[str, str] = {}
+
+        if auto_triage:
+            triage = self.triage_alert(alert)
+            if not triage["should_investigate"]:
+                return {
+                    "alert_id": alert.alert_id,
+                    "mode": "TRIAGED_SKIP",
+                    "skipped": True,
+                    "triage_decision": "BENIGN_NO_RULES_TRIGGERED",
+                    "reason": triage["reason"],
+                    "rule_flags": triage["rule_flags"],
+                    "manual_override_available": True,
+                    "groq_calls": 0,
+                    "hindsight_calls": 0,
+                    "advisory_only": True,
+                }
 
         # 1. Single-mode: STATELESS only (strictly zero historical context)
         if resolved_mode == InvestigationMode.STATELESS:
@@ -735,6 +778,7 @@ class ThreatMindService:
 
         stateless_report = None
         stateless_provider = "error"
+        stateless_usage: Dict[str, Any] = {}
         try:
             stateless_report = self.agent.investigate_stateless(
                 alert=alert, rule_flags=stateless_rule_flags
@@ -742,6 +786,7 @@ class ThreatMindService:
             stateless_report.linked_past_incidents = []
             stateless_report.what_memory_changed = None
             stateless_provider = self.agent.last_provider
+            stateless_usage = dict(getattr(self.agent, "last_usage", {}) or {})
             if stateless_report.error:
                 errors["stateless"] = stateless_report.error
                 warnings.append(f"Stateless report returned with error: {stateless_report.error}")
@@ -752,6 +797,7 @@ class ThreatMindService:
 
         hindsight_report = None
         hindsight_provider = "error"
+        hindsight_usage: Dict[str, Any] = {}
         try:
             hindsight_report = self.agent.investigate_with_hindsight(
                 alert=alert,
@@ -762,6 +808,7 @@ class ThreatMindService:
                 workflow_comparisons=workflow_comparisons,
             )
             hindsight_provider = self.agent.last_provider
+            hindsight_usage = dict(getattr(self.agent, "last_usage", {}) or {})
             if hindsight_report.error:
                 errors["hindsight"] = hindsight_report.error
                 warnings.append(f"Hindsight report returned with error: {hindsight_report.error}")
@@ -880,7 +927,15 @@ class ThreatMindService:
             "workflow_comparisons": workflow_comparisons,
             "recall_metadata": recall_meta,
             "memory_efficiency": self.memory.efficiency_stats() if hasattr(self.memory, "efficiency_stats") else {},
-            "agent_usage": getattr(self.agent, "last_usage", {}),
+            "agent_usage": {
+                "stateless": stateless_usage,
+                "hindsight": hindsight_usage,
+                "total_groq_calls": int(stateless_usage.get("groq_calls", 0)) + int(hindsight_usage.get("groq_calls", 0)),
+                "total_input_tokens": int(stateless_usage.get("input_tokens", 0)) + int(hindsight_usage.get("input_tokens", 0)),
+                "total_output_tokens": int(stateless_usage.get("output_tokens", 0)) + int(hindsight_usage.get("output_tokens", 0)),
+                "total_tokens": int(stateless_usage.get("total_tokens", 0)) + int(hindsight_usage.get("total_tokens", 0)),
+                "total_latency_ms": round(float(stateless_usage.get("latency_ms", 0.0)) + float(hindsight_usage.get("latency_ms", 0.0)), 2),
+            },
             "attribution_breakdown": attribution_breakdown,
             "memory_backend": memory_backend,
             "memory_is_live_hindsight": memory_is_live,

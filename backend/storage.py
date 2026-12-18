@@ -88,6 +88,16 @@ CREATE TABLE IF NOT EXISTS demo_state (
     value      TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS memory_recall_cache (
+    cache_key      TEXT PRIMARY KEY,
+    bank_id        TEXT NOT NULL,
+    memory_version TEXT NOT NULL,
+    payload_json   TEXT NOT NULL,
+    expires_at     REAL NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_recall_cache_bank_exp ON memory_recall_cache(bank_id, expires_at);
 """
 
 
@@ -112,6 +122,9 @@ class Storage:
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON;")
+        if self.db_path != ":memory:":
+            self._conn.execute("PRAGMA journal_mode = WAL;")
+            self._conn.execute("PRAGMA synchronous = NORMAL;")
         self._init_db()
 
     def _init_db(self) -> None:
@@ -474,6 +487,78 @@ class Storage:
             "verdicts": verdicts,
         }
 
+    # ─────────────────────────────────────────────────────────
+    # Dedicated Hindsight Recall Cache (TTL + Version Invalidation)
+    # ─────────────────────────────────────────────────────────
+    def get_recall_cache(self, cache_key: str, now_ts: float) -> Optional[str]:
+        """Return non-expired cached recall JSON payload, or None on miss/expiry."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT payload_json, expires_at FROM memory_recall_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+            if row is None:
+                return None
+            if float(row["expires_at"]) <= now_ts:
+                with self._conn:
+                    self._conn.execute("DELETE FROM memory_recall_cache WHERE cache_key = ?", (cache_key,))
+                return None
+            return str(row["payload_json"])
+
+    def set_recall_cache(
+        self,
+        cache_key: str,
+        bank_id: str,
+        memory_version: str,
+        payload_json: str,
+        expires_at: float,
+    ) -> None:
+        """Persist a version-scoped, TTL-bounded Hindsight recall cache entry."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO memory_recall_cache (cache_key, bank_id, memory_version, payload_json, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(cache_key) DO UPDATE SET
+                    bank_id = excluded.bank_id,
+                    memory_version = excluded.memory_version,
+                    payload_json = excluded.payload_json,
+                    expires_at = excluded.expires_at
+                """,
+                (cache_key, bank_id, memory_version, payload_json, float(expires_at)),
+            )
+
+    def invalidate_recall_cache(self, bank_id: str) -> int:
+        """Delete all cached recall entries for a bank after a retain/verdict/reset update."""
+        with self._lock, self._conn:
+            return int(
+                self._conn.execute(
+                    "DELETE FROM memory_recall_cache WHERE bank_id = ?",
+                    (bank_id,),
+                ).rowcount
+            )
+
+    def sweep_expired_recall_cache(self, now_ts: float) -> int:
+        """Remove expired rows across all banks to keep SQLite cache compact."""
+        with self._lock, self._conn:
+            return int(
+                self._conn.execute(
+                    "DELETE FROM memory_recall_cache WHERE expires_at <= ?",
+                    (float(now_ts),),
+                ).rowcount
+            )
+
+    def count_recall_cache(self, bank_id: Optional[str] = None) -> int:
+        with self._lock:
+            if bank_id:
+                return int(
+                    self._conn.execute(
+                        "SELECT COUNT(*) FROM memory_recall_cache WHERE bank_id = ?",
+                        (bank_id,),
+                    ).fetchone()[0]
+                )
+            return int(self._conn.execute("SELECT COUNT(*) FROM memory_recall_cache").fetchone()[0])
+
     def reset(self) -> None:
         """Wipe all tables cleanly so the demo can be replayed from scratch."""
         with self._lock, self._conn:
@@ -482,6 +567,7 @@ class Storage:
             self._conn.execute("DELETE FROM reports")
             self._conn.execute("DELETE FROM alerts")
             self._conn.execute("DELETE FROM demo_state")
+            self._conn.execute("DELETE FROM memory_recall_cache")
 
     def seed_from_json(self, json_path: str | Path) -> int:
         """Load a JSON list of alert dicts (e.g. data/incidents.json) into the DB."""

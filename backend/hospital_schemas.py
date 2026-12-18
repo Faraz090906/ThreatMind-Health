@@ -143,6 +143,7 @@ class HospitalInvestigateRequest(_StrictModel):
 
     recall_budget: Optional[Literal["low", "mid", "high"]] = None
     include_reflection: bool = False
+    auto_triage: bool = False
 
 
 class HospitalVerdictRequest(_StrictModel):

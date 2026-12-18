@@ -227,6 +227,8 @@ __marimo__/
 # Local ThreatMind SQLite runtime DB & logs
 data/*.db
 data/*.db-journal
+data/*.db-wal
+data/*.db-shm
 data/live_chats.json
 .venv_wsl/
 

@@ -651,6 +651,37 @@ async def hospital_approve_replenishment(request: Request) -> JSONResponse:
         return _error_response(exc)
 
 
+async def hospital_receive_replenishment(request: Request) -> JSONResponse:
+    """Step 3 of inventory workflow: atomically increment stock and record ledger movement."""
+    try:
+        token = _extract_bearer_token(request)
+        req_id = request.path_params["request_id"]
+        res = await asyncio.to_thread(get_hospital_service().receive_replenishment, token, req_id)
+        return JSONResponse(res)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_inventory_ledger(request: Request) -> JSONResponse:
+    try:
+        token = _extract_bearer_token(request)
+        item_id = request.query_params.get("item_id") or None
+        items = await asyncio.to_thread(get_hospital_service().list_inventory_ledger, token, item_id)
+        return JSONResponse({"ledger": items, "total": len(items)})
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_soc_archive_outbox(request: Request) -> JSONResponse:
+    try:
+        token = _extract_bearer_token(request)
+        days = int(request.query_params.get("older_than_days", "30"))
+        res = await asyncio.to_thread(get_hospital_service().archive_routine_outbox, token, older_than_days=days)
+        return JSONResponse(res)
+    except Exception as exc:
+        return _error_response(exc)
+
+
 async def hospital_care_tasks(request: Request) -> JSONResponse:
     try:
         token = _extract_bearer_token(request)
@@ -984,7 +1015,19 @@ async def hospital_soc_investigate(request: Request) -> JSONResponse:
             alert_id,
             recall_budget=req.recall_budget,
             include_reflection=req.include_reflection,
+            auto_triage=req.auto_triage,
         )
+        return JSONResponse(res)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_soc_batch_triage(request: Request) -> JSONResponse:
+    """Batch-triage recent hospital events: skip benign routine events, investigate only rule-triggered ones."""
+    try:
+        token = _extract_bearer_token(request)
+        max_events = int(request.query_params.get("max_events", "25"))
+        res = await asyncio.to_thread(get_hospital_service().triage_pending_events, token, max_events=max_events)
         return JSONResponse(res)
     except Exception as exc:
         return _error_response(exc)
@@ -1138,7 +1181,10 @@ routes = [
     Route("/api/hospital/inventory", hospital_search_inventory, methods=["GET"]),
     Route("/api/hospital/inventory/replenish", hospital_list_replenishments, methods=["GET"]),
     Route("/api/hospital/inventory/replenish", hospital_request_replenishment, methods=["POST"]),
+    Route("/api/hospital/inventory/ledger", hospital_inventory_ledger, methods=["GET"]),
     Route("/api/hospital/admin/inventory/replenish/{request_id}/approve", hospital_approve_replenishment, methods=["POST"]),
+    Route("/api/hospital/admin/inventory/replenish/{request_id}/receive", hospital_receive_replenishment, methods=["POST"]),
+    Route("/api/hospital/soc/outbox/archive", hospital_soc_archive_outbox, methods=["POST"]),
     Route("/api/hospital/care-tasks", hospital_care_tasks, methods=["GET"]),
     Route("/api/hospital/pharmacy", hospital_pharmacy_view, methods=["GET"]),
     Route("/api/hospital/diagnostics", hospital_diagnostics_view, methods=["GET"]),
@@ -1170,6 +1216,7 @@ routes = [
     # Hospital SOC Monitoring, Response, Notifications & Audit
     Route("/api/hospital/soc/monitoring", hospital_soc_monitoring, methods=["GET"]),
     Route("/api/hospital/soc/events", hospital_soc_events, methods=["GET"]),
+    Route("/api/hospital/soc/triage", hospital_soc_batch_triage, methods=["POST"]),
     Route("/api/hospital/soc/events/{alert_id}/investigate", hospital_soc_investigate, methods=["POST"]),
     Route("/api/hospital/soc/events/{alert_id}/verdict", hospital_soc_verdict, methods=["POST"]),
     Route("/api/hospital/soc/responses", hospital_soc_responses, methods=["GET"]),
