@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+:root {
+  --bg-void: #050805;
+  --bg-surface: #0B1009;
+  --bg-forest: #142000;
+  --lime-primary: #B7FF35;
+  --lime-bright: #C8FF59;
+  --lime-soft: #E5FFB5;
+  --text-white: #F5F7EF;
+  --text-muted: #929B88;
+}
+
+* {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--bg-void);
+  color: var(--text-white);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.forest-atmosphere {
+  background:
+    radial-gradient(900px 520px at 18% -8%, rgba(183, 255, 53, 0.085), transparent 62%),
+    radial-gradient(720px 440px at 86% 10%, rgba(20, 32, 0, 0.65), transparent 62%),
+    radial-gradient(640px 420px at 50% 105%, rgba(183, 255, 53, 0.05), transparent 65%),
+    linear-gradient(180deg, #050805 0%, #0B1009 100%);
+}
+
+.ambient-grid {
+  background-image:
+    linear-gradient(to right, rgba(183, 255, 53, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(183, 255, 53, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.obsidian-panel {
+  background: rgba(11, 16, 9, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(183, 255, 53, 0.14);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.85);
+}
+
+.forest-panel {
+  background: linear-gradient(145deg, rgba(20, 32, 0, 0.72), rgba(11, 16, 9, 0.92));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(183, 255, 53, 0.24);
+  box-shadow: 0 24px 60px -24px rgba(183, 255, 53, 0.15);
+}
+
+.lime-cta {
+  background: linear-gradient(135deg, #B7FF35 0%, #C8FF59 100%);
+  color: #050805;
+  font-weight: 700;
+  box-shadow: 0 0 28px -6px rgba(183, 255, 53, 0.55);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.lime-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 36px -4px rgba(200, 255, 89, 0.75);
+  filter: brightness(1.04);
+}
+
+.lime-ghost-btn {
+  background: rgba(20, 32, 0, 0.55);
+  border: 1px solid rgba(183, 255, 53, 0.26);
+  color: #E5FFB5;
+  transition: all 0.2s ease;
+}
+
+.lime-ghost-btn:hover:not(:disabled) {
+  background: rgba(183, 255, 53, 0.14);
+  border-color: rgba(183, 255, 53, 0.55);
+  color: #F5F7EF;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #050805;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(183, 255, 53, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(183, 255, 53, 0.45);
+}

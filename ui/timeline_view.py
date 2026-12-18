@@ -5,7 +5,7 @@ import streamlit as st
 
 
 def render_timeline_and_metrics(service):
-    alerts = service.list_alerts()
+    alerts = service.storage.list_alerts()
     chains = sorted({a.attack_chain_id for a in alerts if a.attack_chain_id})
     selected = st.selectbox("Scenario", ["Curated scenarios"] + chains + ["All alerts"])
     rows = []

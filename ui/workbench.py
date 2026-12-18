@@ -1,11 +1,12 @@
 """Investigation workbench for the shared schema."""
+import uuid
 import streamlit as st
-from backend.schemas import InvestigationMode, Surface, VerdictType
+from backend.schemas import Surface, VerdictType, utc_now
 from backend.rules import run_deterministic_checks
 
 
 def render_workbench(service):
-    alerts = service.list_alerts()
+    alerts = service.storage.list_alerts()
     surface = st.selectbox("Surface", ["All"] + [s.value for s in Surface])
     available = [a for a in alerts if surface == "All" or a.surface.value == surface]
     if not available:
@@ -15,7 +16,7 @@ def render_workbench(service):
     selected = st.session_state.pop("jump_alert", None)
     index = ids.index(selected) if selected in ids else 0
     aid = st.selectbox("Alert", ids, index=index)
-    alert = service.get_alert(aid)
+    alert = service.storage.get_alert(aid)
     st.subheader(alert.metadata.get("title", aid))
     st.write(alert.description)
     st.caption(f"{alert.surface.value} · {alert.timestamp.isoformat()} · {alert.account}")
@@ -25,7 +26,7 @@ def render_workbench(service):
         st.write(flags.suspicious_patterns)
     if st.button("Run side-by-side investigation", type="primary"):
         with st.spinner("Investigating"):
-            service.run_side_by_side(aid)
+            service.investigate_alert(aid)
     result = service.storage.get_dual_result(aid)
     if result:
         for col, report in zip(st.columns(2), (result.stateless, result.hindsight)):
@@ -47,14 +48,22 @@ def render_workbench(service):
     note = st.text_input("Analyst verification note", key="note_" + aid)
     for col, verdict in zip(st.columns(2), VerdictType):
         if col.button("Record " + verdict.value):
-            _, record = service.submit_verdict(aid, verdict, note)
-            st.success("Saved to " + record["backend"])
+            res = service.submit_analyst_verdict(aid, verdict, note)
+            st.success("Saved to " + res["memory_backend"])
     with st.expander("Add synthetic alert"):
         with st.form("custom"):
             s = st.selectbox("Surface", list(Surface), format_func=lambda v: v.value)
             account = st.text_input("Synthetic account")
             description = st.text_area("Synthetic event description")
             if st.form_submit_button("Add alert") and account.strip() and description.strip():
-                new = service.add_custom_alert(s, account, description)
-                st.session_state["jump_alert"] = new.alert_id
+                new_id = "CUSTOM-" + uuid.uuid4().hex[:10]
+                service.save_alert({
+                    "alert_id": new_id,
+                    "surface": s.value,
+                    "account": account.strip(),
+                    "description": description.strip(),
+                    "timestamp": utc_now().isoformat(),
+                    "metadata": {"is_custom": True},
+                })
+                st.session_state["jump_alert"] = new_id
                 st.rerun()

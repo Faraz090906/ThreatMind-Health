@@ -19,8 +19,8 @@ from pydantic import ValidationError
 
 from agent import ThreatMindAgent, compare_investigations
 from memory import ThreatMindMemory
-from rules import run_deterministic_checks
-from schemas import (
+from backend.rules import run_deterministic_checks
+from backend.schemas import (
     Alert,
     AlertStatus,
     AnalystVerdict,
@@ -33,7 +33,7 @@ from schemas import (
     Surface,
     VerdictType,
 )
-from storage import DEFAULT_DB_PATH, Storage
+from backend.storage import DEFAULT_DB_PATH, Storage
 
 
 # ─────────────────────────────────────────────────────────────
@@ -164,6 +164,10 @@ class ThreatMindService:
         hindsight_bank_id: Optional[str] = None,
     ) -> None:
         self.storage = storage or Storage(db_path=db_path)
+        if storage is None and not self.storage.list_alerts():
+            incidents_path = Path(__file__).resolve().parent.parent / "data" / "incidents.json"
+            if incidents_path.exists():
+                self.storage.seed_from_json(incidents_path)
         self.agent = agent or ThreatMindAgent(
             api_key=groq_api_key,
             model=groq_model,
@@ -931,6 +935,26 @@ class ThreatMindService:
     # ─────────────────────────────────────────────────────────
     # Memory graph, provenance & status endpoints
     # ─────────────────────────────────────────────────────────
+    def seed_demo_memory(self) -> int:
+        """Reset the memory bank and retain curated starter threat/routine cases."""
+        self.memory.reset_bank()
+        seeded = 0
+        for alert in self.storage.list_alerts():
+            role = alert.metadata.get("demo_role")
+            if role in {"seed_threat", "seed_fp"}:
+                verdict = (
+                    VerdictType.CONFIRMED_THREAT
+                    if role == "seed_threat"
+                    else VerdictType.FALSE_POSITIVE
+                )
+                self.submit_analyst_verdict(
+                    alert.alert_id,
+                    verdict,
+                    "Curated synthetic demo verdict.",
+                )
+                seeded += 1
+        return seeded
+
     def get_memory_graph(self, alert_id: Optional[str] = None) -> Dict[str, Any]:
         """Build the observed/recalled entity graph (full bank or focused on one alert)."""
         alert: Optional[Alert] = None

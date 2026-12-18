@@ -1,6 +1,10 @@
 """ThreatMind Health Streamlit application."""
+from dotenv import load_dotenv
 import streamlit as st
-from service import ThreatMindService
+
+load_dotenv(override=True)
+
+from backend.service import ThreatMindService
 from ui.workbench import render_workbench
 from ui.memory_view import render_memory_inspector
 from ui.timeline_view import render_timeline_and_metrics
@@ -17,12 +21,13 @@ def main():
     service = get_service()
     st.title("ThreatMind Health")
     st.caption("Synthetic healthcare security investigation · Human review required")
-    status = service.system_status()
+    agent_status = service.get_agent_status()
+    memory_status = service.get_memory_status()
     with st.sidebar:
-        st.write("Groq configured", status["agent"]["configured"])
-        st.write("Model", status["agent"]["model"])
-        st.write("Hindsight configured", status["memory"]["live_hindsight"])
-        st.write("Bank", status["memory"]["bank_id"])
+        st.write("Groq configured", agent_status["configured"])
+        st.write("Model", agent_status["model"])
+        st.write("Hindsight configured", memory_status["live_hindsight"])
+        st.write("Bank", memory_status["bank_id"])
         if st.button("Seed curated memories"):
             with st.spinner("Retaining synthetic seed cases"):
                 service.seed_demo_memory()
