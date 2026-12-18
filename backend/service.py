@@ -837,6 +837,25 @@ class ThreatMindService:
                 warnings.append(f"Failed to persist dual investigation result: {exc}")
 
         alert_status = self._safe_get_status(alert.alert_id)
+        recall_meta = getattr(self.memory, "last_recall_metadata", {})
+        stateless_triggered = set(stateless_rule_flags.triggered)
+        hindsight_triggered = set(hindsight_rule_flags.triggered)
+        attribution_breakdown = {
+            "deterministic_current_flags": sorted(stateless_triggered),
+            "deterministic_history_added_flags": sorted(hindsight_triggered - stateless_triggered),
+            "recalled_threat_ids": [
+                m.incident_id for m in recalled_memories
+                if m.analyst_verdict == VerdictType.CONFIRMED_THREAT
+            ],
+            "recalled_routine_ids": [
+                m.incident_id for m in recalled_memories
+                if m.analyst_verdict == VerdictType.FALSE_POSITIVE
+            ],
+            "model_inference_providers": {
+                "stateless": stateless_provider,
+                "hindsight": hindsight_provider,
+            },
+        }
         return {
             "alert_id": alert.alert_id,
             "mode": "DUAL",
@@ -851,6 +870,8 @@ class ThreatMindService:
             "recalled_memories": [m.model_dump(mode="json") for m in recalled_memories],
             "recall_explanations": recall_explanations,
             "workflow_comparisons": workflow_comparisons,
+            "recall_metadata": recall_meta,
+            "attribution_breakdown": attribution_breakdown,
             "memory_backend": memory_backend,
             "memory_is_live_hindsight": memory_is_live,
             "recall_budget": effective_budget,

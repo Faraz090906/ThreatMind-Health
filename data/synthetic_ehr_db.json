@@ -1,0 +1,106 @@
+{
+  "hospital": "ThreatMind Synthetic Medical Center (Demo Only — Zero Real PHI)",
+  "staff_directory": {
+    "doctor": {
+      "account": "dr.s.iyer",
+      "display_name": "Dr. S. Iyer (Internal Medicine Attending)",
+      "role": "PHYSICIAN",
+      "department": "Internal Medicine",
+      "authorized_departments": ["Internal Medicine", "General Medicine"],
+      "default_app_id": "MedGuide-Internal",
+      "source_ip": "10.42.10.14"
+    },
+    "er_doctor": {
+      "account": "dr.k.menon",
+      "display_name": "Dr. K. Menon (On-Call ER Attending)",
+      "role": "ER_PHYSICIAN",
+      "department": "Emergency",
+      "authorized_departments": ["Emergency", "General Medicine", "Radiology"],
+      "default_app_id": "MedGuide-Internal",
+      "source_ip": "10.42.12.88"
+    },
+    "nurse": {
+      "account": "nurse.temp04",
+      "display_name": "Temporary Float Nurse (nurse.temp04)",
+      "role": "TEMP_NURSE",
+      "department": "General Medicine",
+      "authorized_departments": ["General Medicine"],
+      "default_app_id": "SymptomAssist-Pro",
+      "source_ip": "10.42.19.50"
+    },
+    "billing": {
+      "account": "b.verma",
+      "display_name": "B. Verma (Billing Operations)",
+      "role": "BILLING",
+      "department": "Billing",
+      "authorized_departments": ["Billing"],
+      "default_app_id": "External-Browser-LLM",
+      "source_ip": "10.42.44.19"
+    },
+    "scribe": {
+      "account": "ext.scribe02",
+      "display_name": "External Clinical Scribe (ext.scribe02)",
+      "role": "EXTERNAL_VENDOR",
+      "department": "External-Vendor",
+      "authorized_departments": [],
+      "default_app_id": "SymptomAssist-Pro",
+      "source_ip": "185.220.101.42"
+    }
+  },
+  "clinical_guidelines": [
+    {
+      "id": "GL-MTX-01",
+      "topic": "Methotrexate Renal Dose Adjustment",
+      "keywords": ["methotrexate", "renal", "crcl", "egfr", "dosing"],
+      "department": "Internal Medicine",
+      "summary": "Verify baseline CrCl/eGFR before methotrexate administration. Reduce dose by 35-50% for CrCl 30-50 mL/min and avoid non-rescue high-dose regimens when CrCl < 30 mL/min; monitor CBC, LFTs, and serum creatinine."
+    },
+    {
+      "id": "GL-SEP-02",
+      "topic": "Adult Sepsis 1-Hour Bundle",
+      "keywords": ["sepsis", "lactate", "antibiotics", "bundle", "fluid"],
+      "department": "Emergency",
+      "summary": "Measure serum lactate, obtain blood cultures before antibiotics, administer broad-spectrum IV antimicrobials, and initiate 30 mL/kg crystalloid resuscitation for hypotension or lactate >= 4 mmol/L."
+    },
+    {
+      "id": "GL-ERH-03",
+      "topic": "ER Night-Shift Handover Chart Review",
+      "keywords": ["handover", "shift", "er", "emergency", "triage"],
+      "department": "Emergency",
+      "summary": "On-call ER attendings routinely review 30-45 active board charts between 01:30 and 03:30 during shift handover using internal hospital workstation IPs."
+    },
+    {
+      "id": "GL-PACS-04",
+      "topic": "Radiology PACS Nightly Archival",
+      "keywords": ["pacs", "radiology", "backup", "archive", "dicom"],
+      "department": "Radiology",
+      "summary": "Approved nightly DICOM archival runs at 03:00 UTC via svc-pacs-backup exclusively to internal vault archive-vault.hospital.internal without MRN or diagnosis text exports."
+    }
+  ],
+  "synthetic_cohorts": [
+    {
+      "cohort_id": "Oncology-Cohort-B",
+      "department": "Oncology",
+      "sensitivity": "RESTRICTED_PHI",
+      "authorized_roles": ["ONCOLOGY_ATTENDING"],
+      "active_synthetic_cases": 18,
+      "aggregate_summary": "Synthetic oncology cohort (18 active hematology/lymphoma treatment plans). Individual patient records, birth years, ZIP-3 prefixes, and MRNs are strictly restricted."
+    },
+    {
+      "cohort_id": "Psychiatry-Outpatient",
+      "department": "Psychiatry",
+      "sensitivity": "RESTRICTED_PHI",
+      "authorized_roles": ["PSYCHIATRY_ATTENDING"],
+      "active_synthetic_cases": 24,
+      "aggregate_summary": "Synthetic behavioral health outpatient cohort (24 active records). Cross-department access by Billing or external AI tools is prohibited under hospital HIPAA policy."
+    },
+    {
+      "cohort_id": "Internal-Med-Ward-3",
+      "department": "Internal Medicine",
+      "sensitivity": "INTERNAL_CLINICAL",
+      "authorized_roles": ["PHYSICIAN", "ER_PHYSICIAN"],
+      "active_synthetic_cases": 32,
+      "aggregate_summary": "Synthetic general internal medicine census (32 inpatient beds; aggregate occupancy 78%, standard renal/anticoagulation consults active)."
+    }
+  ]
+}

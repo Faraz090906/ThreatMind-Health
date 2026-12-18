@@ -116,9 +116,23 @@ def _value(obj: Any, *names: str, default: Any = None) -> Any:
     return default
 
 
+def _parse_utc_dt(value: Any) -> Optional[datetime]:
+    """Parse datetime or ISO-8601 string into a timezone-aware UTC datetime."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    try:
+        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
 def _alert_fields(alert: Alert) -> Dict[str, Any]:
     """Read either the current Alert schema or the older alert shape."""
     entities = _value(alert, "entities")
+    meta = _value(alert, "metadata", default={}) or {}
     if entities is not None:
         get_entity = lambda key, default="": _value(entities, key, default=default)
         account = get_entity("account_id")
@@ -135,9 +149,8 @@ def _alert_fields(alert: Alert) -> Dict[str, Any]:
     else:
         account = _value(alert, "account", default="")
         app_id = _value(alert, "app_id", default="")
-        external_domain = _value(alert, "external_domain", default="")
+        external_domain = _value(alert, "external_domain", default="") or str(meta.get("destination") or "")
         phi_types = _value(alert, "phi_types", default=[]) or []
-        meta = _value(alert, "metadata", default={}) or {}
         department = meta.get("department", "")
         target_department = meta.get("target_department", "")
         patient_cohort = meta.get("patient_cohort", "")
@@ -165,6 +178,9 @@ def _alert_fields(alert: Alert) -> Dict[str, Any]:
         "source_ip": source_ip or "",
         "record_count": int(record_count or 0),
         "chain_id": str(_value(alert, "attack_chain_id", "chain_id", default="") or ""),
+        "event_type": str(meta.get("event_type") or ""),
+        "outcome": str(meta.get("outcome") or ""),
+        "resource_ref": str(meta.get("resource_ref") or meta.get("resource_reference") or ""),
     }
 
 
@@ -328,6 +344,7 @@ class ThreatMindMemory:
         self._cloud_verified = False
         self._configured_banks: Set[str] = set()
         self._last_recall_details: Dict[str, Dict[str, Any]] = {}
+        self._last_recall_meta: Dict[str, Any] = {}
 
         if Hindsight is not None and self.api_key and "your_" not in self.api_key.lower() and not self.api_key.endswith("_here"):
             try:
@@ -357,6 +374,21 @@ class ThreatMindMemory:
     @property
     def backend_name(self) -> str:
         return "hindsight_cloud" if self.is_live_hindsight else "local_fallback"
+
+    @property
+    def last_recall_metadata(self) -> Dict[str, Any]:
+        return dict(self._last_recall_meta)
+
+    def _memory_version(self) -> str:
+        return self._get_state(f"memory_version:{self.bank_id}", "0")
+
+    def _bump_memory_version(self) -> str:
+        try:
+            nxt = str(int(self._memory_version()) + 1)
+        except ValueError:
+            nxt = "1"
+        self._set_state(f"memory_version:{self.bank_id}", nxt)
+        return nxt
 
     def configure_bank(self) -> Dict[str, bool]:
         """Configure bank mission and clinical advisory directive on Hindsight Cloud (idempotent)."""
@@ -500,6 +532,10 @@ class ThreatMindMemory:
             "external_domain": fields["external_domain"],
             "patient_cohort": fields["patient_cohort"],
             "phi_types": fields["phi_types"],
+            "event_type": fields["event_type"],
+            "outcome": fields["outcome"],
+            "resource_ref": fields["resource_ref"],
+            "user_role": fields["user_role"],
             "linked_incidents": linked,
             "note": resolved_note,
             "occurred_at": fields["timestamp"],
@@ -567,6 +603,7 @@ class ThreatMindMemory:
         record.id = self._save_local_record(record)
         self._set_state(hash_key, retain_hash)
         self._set_state(f"reflect_dirty:{self.bank_id}", "1")
+        self._bump_memory_version()
         return record
 
     def build_recall_query(self, alert: Alert) -> str:
@@ -584,6 +621,12 @@ class ThreatMindMemory:
             segments.append(f"dept:{fields['department']}->{fields['target_department']}")
         if fields["phi_types"]:
             segments.append(f"phi:{','.join(fields['phi_types'])}")
+        if fields["event_type"]:
+            segments.append(f"event:{fields['event_type']}")
+        if fields["outcome"]:
+            segments.append(f"outcome:{fields['outcome']}")
+        if fields["user_role"]:
+            segments.append(f"role:{fields['user_role']}")
         segments.append(f"surface:{fields['surface']}")
         if fields["title"]:
             segments.append(fields["title"])
@@ -598,9 +641,28 @@ class ThreatMindMemory:
         *,
         budget: str = "mid",
         split_by_verdict: bool = True,
+        use_cache: bool = True,
     ) -> Tuple[List[RecalledMemory], str]:
         query = self.build_recall_query(alert)
-        if self._client is not None and split_by_verdict and top_k >= 2:
+        alert_dt = _parse_utc_dt(_value(alert, "timestamp"))
+        cutoff_str = alert_dt.isoformat() if alert_dt else ""
+        cache_sig = hashlib.sha256(
+            f"{self.bank_id}|{self._memory_version()}|{self._client is not None}|{query}|{top_k}|{budget}|{split_by_verdict}|{cutoff_str}".encode("utf-8")
+        ).hexdigest()[:24]
+        cache_key = f"recall_cache:{self.bank_id}:{cache_sig}"
+        if use_cache:
+            raw_cached = self._get_state(cache_key)
+            if raw_cached:
+                try:
+                    cached = json.loads(raw_cached)
+                    mems = [RecalledMemory.model_validate(item) for item in cached.get("memories", [])]
+                    self._last_recall_details = cached.get("details", {})
+                    self._last_recall_meta = {**cached.get("meta", {}), "cache_hit": True}
+                    return mems, str(cached.get("backend", "local_fallback"))
+                except Exception:
+                    pass
+
+        if split_by_verdict and top_k >= 2:
             threat_k = max(1, top_k // 2)
             routine_k = max(1, top_k - threat_k)
             threats, t_backend = self.recall_by_query(
@@ -611,6 +673,7 @@ class ThreatMindMemory:
                 tags=[VerdictType.CONFIRMED_THREAT.value],
             )
             threat_details = dict(self._last_recall_details)
+            t_tag_mode = self._last_recall_meta.get("tag_filter_mode", "unfiltered")
             routines, r_backend = self.recall_by_query(
                 query,
                 top_k=routine_k,
@@ -619,20 +682,69 @@ class ThreatMindMemory:
                 tags=[VerdictType.FALSE_POSITIVE.value],
             )
             routine_details = dict(self._last_recall_details)
-            if t_backend == "hindsight_cloud" or r_backend == "hindsight_cloud":
-                merged: Dict[str, RecalledMemory] = {}
-                merged_details: Dict[str, Dict[str, Any]] = {}
-                for mem in [*threats, *routines]:
-                    if mem.incident_id not in merged:
-                        merged[mem.incident_id] = mem
-                        if mem.incident_id in threat_details:
-                            merged_details[mem.incident_id] = threat_details[mem.incident_id]
-                        elif mem.incident_id in routine_details:
-                            merged_details[mem.incident_id] = routine_details[mem.incident_id]
-                self._last_recall_details = merged_details
-                if merged:
-                    return list(merged.values())[:top_k], "hindsight_cloud"
-        return self.recall_by_query(query, top_k=top_k, alert=alert, budget=budget)
+            r_tag_mode = self._last_recall_meta.get("tag_filter_mode", "unfiltered")
+
+            merged: Dict[str, RecalledMemory] = {}
+            merged_details: Dict[str, Dict[str, Any]] = {}
+            for mem in [*threats, *routines]:
+                if mem.incident_id not in merged:
+                    merged[mem.incident_id] = mem
+                    if mem.incident_id in threat_details:
+                        merged_details[mem.incident_id] = threat_details[mem.incident_id]
+                    elif mem.incident_id in routine_details:
+                        merged_details[mem.incident_id] = routine_details[mem.incident_id]
+            self._last_recall_details = merged_details
+            resolved_backend = (
+                "hindsight_cloud"
+                if (t_backend == "hindsight_cloud" or r_backend == "hindsight_cloud")
+                else ("hindsight_cloud_mirror" if (t_backend == "hindsight_cloud_mirror" or r_backend == "hindsight_cloud_mirror") else "local_fallback")
+            )
+            if merged:
+                result_list = list(merged.values())[:top_k]
+                meta = {
+                    "budget": budget,
+                    "split_by_verdict": True,
+                    "tag_filter_mode": t_tag_mode if t_tag_mode == r_tag_mode else f"{t_tag_mode}/{r_tag_mode}",
+                    "threat_count": len(threats),
+                    "routine_count": len(routines),
+                    "backend": resolved_backend,
+                    "cache_hit": False,
+                }
+                self._last_recall_meta = meta
+                if use_cache:
+                    self._set_state(
+                        cache_key,
+                        json.dumps({
+                            "backend": resolved_backend,
+                            "memories": [m.model_dump(mode="json") for m in result_list],
+                            "details": self._last_recall_details,
+                            "meta": meta,
+                        }),
+                    )
+                return result_list, resolved_backend
+
+        mems, backend = self.recall_by_query(query, top_k=top_k, alert=alert, budget=budget)
+        meta = {
+            "budget": budget,
+            "split_by_verdict": split_by_verdict,
+            "tag_filter_mode": self._last_recall_meta.get("tag_filter_mode", "unfiltered"),
+            "threat_count": sum(1 for m in mems if m.analyst_verdict == VerdictType.CONFIRMED_THREAT),
+            "routine_count": sum(1 for m in mems if m.analyst_verdict == VerdictType.FALSE_POSITIVE),
+            "backend": backend,
+            "cache_hit": False,
+        }
+        self._last_recall_meta = meta
+        if use_cache:
+            self._set_state(
+                cache_key,
+                json.dumps({
+                    "backend": backend,
+                    "memories": [m.model_dump(mode="json") for m in mems],
+                    "details": self._last_recall_details,
+                    "meta": meta,
+                }),
+            )
+        return mems, backend
 
     def recall_by_query(
         self,
@@ -645,11 +757,14 @@ class ThreatMindMemory:
         tags: Optional[List[str]] = None,
     ) -> Tuple[List[RecalledMemory], str]:
         current_id = _alert_fields(alert)["id"] if alert is not None else None
+        cutoff_dt = _parse_utc_dt(_value(alert, "timestamp")) if alert is not None else None
+        tag_set = {str(t).strip().upper() for t in (tags or []) if str(t).strip()}
         local_by_id = {r.alert_id: r for r in self._list_local_records()}
         self._last_recall_details = {}
         budget_tokens = max_tokens or {"low": 700, "mid": 1800, "high": 3000}.get(budget, 1800)
 
         if self._client is not None:
+            tag_filter_mode = "cloud_tags" if tag_set else "unfiltered"
             try:
                 try:
                     kwargs: Dict[str, Any] = {
@@ -664,6 +779,7 @@ class ThreatMindMemory:
                         kwargs["tags"] = tags
                     response = self._client.recall(**kwargs)
                 except TypeError:
+                    tag_filter_mode = "local_postfilter" if tag_set else "unfiltered"
                     try:
                         response = self._client.recall(
                             bank_id=self.bank_id,
@@ -689,6 +805,16 @@ class ThreatMindMemory:
                         continue
                     if current_id and mem.incident_id == current_id:
                         continue
+                    if cutoff_dt is not None:
+                        mem_dt = _parse_utc_dt(mem.timestamp)
+                        if mem_dt is not None and mem_dt > cutoff_dt:
+                            continue
+                    if tag_set:
+                        mem_verdict = mem.analyst_verdict.value.upper() if mem.analyst_verdict else ""
+                        if mem_verdict and mem_verdict not in tag_set:
+                            continue
+                        if not mem_verdict and tag_filter_mode == "local_postfilter":
+                            continue
                     if mem.incident_id in deduped:
                         existing = deduped[mem.incident_id]
                         if mem.summary not in existing.summary:
@@ -709,15 +835,26 @@ class ThreatMindMemory:
                         break
 
                 memories = list(deduped.values())
+                self._last_recall_meta = {"budget": budget, "tag_filter_mode": tag_filter_mode}
                 if memories:
                     return memories, "hindsight_cloud"
                 if not local_by_id:
                     return [], "hindsight_cloud"
-                return self._local_recall(query, alert, top_k), "hindsight_cloud_mirror"
+                local_mems = self._local_recall(query, alert, top_k, tags=tags)
+                self._last_recall_meta = {
+                    "budget": budget,
+                    "tag_filter_mode": "local_mirror_tags" if tag_set else "unfiltered",
+                }
+                return local_mems, "hindsight_cloud_mirror"
             except Exception as exc:
                 self._cloud_verified = False
                 self.last_error = f"Hindsight recall error: {exc}"
-        return self._local_recall(query, alert, top_k), "local_fallback"
+        local_mems = self._local_recall(query, alert, top_k, tags=tags)
+        self._last_recall_meta = {
+            "budget": budget,
+            "tag_filter_mode": "local_tags" if tag_set else "unfiltered",
+        }
+        return local_mems, "local_fallback"
 
     def _cloud_memory(
         self,
@@ -1147,17 +1284,37 @@ class ThreatMindMemory:
             raise RuntimeError("Storage adapter must provide set_demo_state(key, value) for local memory fallback.")
         return int(record.id)
 
-    def _local_recall(self, query: str, alert: Optional[Alert], top_k: int) -> List[RecalledMemory]:
+    def _local_recall(
+        self,
+        query: str,
+        alert: Optional[Alert],
+        top_k: int,
+        *,
+        tags: Optional[List[str]] = None,
+    ) -> List[RecalledMemory]:
         fields = _alert_fields(alert) if alert is not None else {}
+        cutoff_dt = _parse_utc_dt(_value(alert, "timestamp")) if alert is not None else None
+        tag_set = {str(t).strip().upper() for t in (tags or []) if str(t).strip()}
         query_tokens = _expand_tokens(query)
         scored: List[Tuple[float, RetainedMemoryRecord]] = []
         for record in self._list_local_records():
             if alert is not None and record.alert_id == fields["id"]:
                 continue
+            meta = record.metadata or {}
+            if cutoff_dt is not None:
+                rec_dt = _parse_utc_dt(meta.get("occurred_at") or record.created_at)
+                if rec_dt is not None and rec_dt > cutoff_dt:
+                    continue
+            if tag_set:
+                rec_tags = {
+                    str(record.verdict or "").upper(),
+                    str(meta.get("surface") or "").upper(),
+                }
+                if not (tag_set & rec_tags):
+                    continue
             tokens = _expand_tokens(str(record.content))
             union = max(len(query_tokens | tokens), 1)
             score = len(query_tokens & tokens) / union
-            meta = record.metadata or {}
             if alert is not None:
                 entity_pairs = (
                     ("app_id", "app_id", 0.35),
@@ -1166,6 +1323,7 @@ class ThreatMindMemory:
                     ("external_domain", "external_domain", 0.35),
                     ("department", "department", 0.15),
                     ("target_department", "target_department", 0.22),
+                    ("event_type", "event_type", 0.12),
                 )
                 for field_key, meta_key, weight in entity_pairs:
                     value = str(fields.get(field_key) or "").strip()
@@ -1305,6 +1463,7 @@ class ThreatMindMemory:
             base = os.getenv("HINDSIGHT_BANK_ID", "threatmind-health-soc-v1")
             self.bank_id = f"{base}-{datetime.now(timezone.utc).strftime('%H%M%S')}"
             self._set_state("active_bank_id", self.bank_id)
+        self._bump_memory_version()
         return self.bank_id
 
     def close(self) -> None:

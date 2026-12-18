@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Layout, type NavPage } from './components/Layout';
 import { api } from './lib/api';
 import { EvaluationPage } from './pages/EvaluationPage';
+import { HospitalPortalPage } from './pages/HospitalPortalPage';
 import { InvestigationPage } from './pages/InvestigationPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { OverviewPage } from './pages/OverviewPage';
@@ -117,6 +118,8 @@ export function App() {
                 onOpenMemory={() => setPage('memory')}
               />
             )}
+
+            {page === 'hospital' && <HospitalPortalPage />}
 
             {page === 'investigation' && (
               <InvestigationPage

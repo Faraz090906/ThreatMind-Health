@@ -4,6 +4,7 @@ import {
   Activity,
   Bell,
   Brain,
+  Building2,
   Clock,
   FlaskConical,
   Menu,
@@ -19,6 +20,7 @@ import type { DashboardSummary } from '../types/api';
 
 export type NavPage =
   | 'overview'
+  | 'hospital'
   | 'investigation'
   | 'memory'
   | 'timeline'
@@ -27,6 +29,7 @@ export type NavPage =
 
 const NAV_ITEMS: Array<{ id: NavPage; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'overview', label: 'Command Center', icon: Radar },
+  { id: 'hospital', label: 'Hospital Portal', icon: Building2 },
   { id: 'investigation', label: 'Investigations', icon: Shield },
   { id: 'memory', label: 'Memory Intelligence', icon: Brain },
   { id: 'timeline', label: 'Attack Timeline', icon: Clock },

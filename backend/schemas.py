@@ -167,6 +167,7 @@ class Alert(_Base):
 # 3. RuleFlags — deterministic pre-checks (rules.py output)
 # ─────────────────────────────────────────────────────────────
 class RuleFlags(_Base):
+    unauthorized_access: bool = False
     """Results of fast, deterministic security checks run before the AI agent."""
 
     possible_phi: bool = False              # PHI regex hit (diagnosis, MRN, age, ...)
@@ -190,6 +191,7 @@ class RuleFlags(_Base):
     def triggered(self) -> list[str]:
         """Names of the flags that fired, e.g. ["off_hours", "bulk_access"]."""
         names = (
+            "unauthorized_access",
             "possible_phi",
             "off_hours",
             "unknown_domain",

@@ -241,10 +241,12 @@ class ThreatMindAgent:
                     self.last_error = ""
                     return parsed, model_name
                 except Exception as exc:
-                    err = f"{model_name} (json_mode={use_json_mode}): {type(exc).__name__}: {exc}"
+                    err = f"{model_name} (json_mode={use_json_mode}): {type(exc).__name__}"
                     errors.append(err)
                     self.last_error = err
                     exc_text = f"{type(exc).__name__} {exc}".lower()
+                    if "authenticationerror" in exc_text or "invalid api key" in exc_text or "401" in exc_text:
+                        raise RuntimeError("Groq authentication failed.") from None
                     if "404" in exc_text or "model_not_found" in exc_text or "notfounderror" in exc_text:
                         break
                     if "429" in exc_text or "rate" in exc_text or "limit" in exc_text:
@@ -345,11 +347,14 @@ class ThreatMindAgent:
             return report
         except Exception as exc:
             self.last_provider = "error_fallback"
-            self.last_error = f"Groq request or output failed ({type(exc).__name__}): {exc}"
+            detail = ("Groq authentication failed. Check GROQ_API_KEY."
+                      if str(exc) == "Groq authentication failed."
+                      else f"Groq request or output failed ({type(exc).__name__}).")
+            self.last_error = detail
             return InvestigationReport.fallback(
                 alert.alert_id,
                 mode,
-                f"Groq request or output failed ({type(exc).__name__}).",
+                detail,
             )
 
     def _offline_report(
