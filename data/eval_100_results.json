@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T18:24:26.478386+00:00",
+  "generated_at": "2026-12-18T18:39:03.498877+00:00",
   "seed": 42,
   "split": "all_100",
   "live_apis_used": false,
@@ -39,9 +39,9 @@
     },
     "efficiency": {
       "latency": {
-        "mean_ms": 0.037,
-        "median_ms": 0.033,
-        "p95_ms": 0.06
+        "mean_ms": 0.048,
+        "median_ms": 0.044,
+        "p95_ms": 0.058
       },
       "groq_calls_total": 0,
       "groq_calls_per_case": 0.0,
@@ -99,9 +99,9 @@
     },
     "efficiency": {
       "latency": {
-        "mean_ms": 7.904,
-        "median_ms": 7.622,
-        "p95_ms": 10.44
+        "mean_ms": 10.011,
+        "median_ms": 10.19,
+        "p95_ms": 12.569
       },
       "groq_calls_total": 0,
       "groq_calls_per_case": 0.0,
@@ -159,9 +159,9 @@
     },
     "efficiency": {
       "latency": {
-        "mean_ms": 8.099,
-        "median_ms": 7.874,
-        "p95_ms": 9.995
+        "mean_ms": 9.401,
+        "median_ms": 9.031,
+        "p95_ms": 12.568
       },
       "groq_calls_total": 0,
       "groq_calls_per_case": 0.0,
@@ -219,9 +219,9 @@
     },
     "efficiency": {
       "latency": {
-        "mean_ms": 5.737,
-        "median_ms": 5.516,
-        "p95_ms": 7.781
+        "mean_ms": 6.849,
+        "median_ms": 6.731,
+        "p95_ms": 9.818
       },
       "groq_calls_total": 0,
       "groq_calls_per_case": 0.0,

@@ -280,6 +280,19 @@ CREATE TABLE IF NOT EXISTS hospital_chat_metrics (
     cache_hit INTEGER NOT NULL DEFAULT 0,
     auth_denied INTEGER NOT NULL DEFAULT 0
 );
+-- Strictly non-PHI per-user assistant context (approved hospital doc IDs & workflow topics ONLY;
+-- isolated from shared SOC Hindsight bank and re-verified against current RBAC on every recall)
+CREATE TABLE IF NOT EXISTS hospital_assistant_memory (
+    account_id TEXT NOT NULL,
+    doc_id TEXT NOT NULL,
+    doc_title TEXT NOT NULL,
+    department TEXT NOT NULL DEFAULT '',
+    topic TEXT NOT NULL DEFAULT '',
+    user_namespace TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(account_id, doc_id),
+    FOREIGN KEY(account_id) REFERENCES hospital_accounts(id) ON DELETE CASCADE
+);
 
 -- ── Outbound Integrations, Auth Sessions, Audit & SOC Response ─
 CREATE TABLE IF NOT EXISTS hospital_integrations (
@@ -2377,6 +2390,199 @@ class HospitalService:
             )
             return conv_id
 
+    def _can_access_chat_scope(
+        self,
+        db: sqlite3.Connection,
+        actor: dict[str, Any],
+        scope_key: str,
+    ) -> bool:
+        """Deny-by-default role, department, and assignment re-verification for ALL chat scopes.
+
+        Prevents demoted, transferred, or unassigned accounts from reading old privileged
+        conversation turns across soc:*, admin_ops:*, inventory:*, pharmacy:*, lab:*,
+        tasks:*, guidelines:*, and patient:* scopes.
+        """
+        role = str(actor["role"] or "")
+        dept = str(actor["department"] or "").strip().lower()
+        sk = str(scope_key or "").strip()
+        if not sk:
+            return False
+        if sk.startswith("patient:"):
+            pid = sk.split(":", 1)[1]
+            return bool(
+                self._can_read(db, actor, pid)
+                or (role in {"PHARMACIST", "LAB_STAFF"} and self._is_assigned(db, actor["id"], pid))
+            )
+        if sk.startswith("soc:"):
+            return role in SECURITY_ADMIN_ROLES
+        if sk.startswith("admin_ops:"):
+            return role in ADMIN_OPS_ROLES
+        if sk.startswith("inventory:"):
+            if role not in INVENTORY_READ_ROLES:
+                return False
+            scope_dept = sk.split(":", 1)[1].strip().lower()
+            if not scope_dept or scope_dept == "all" or role in {"INVENTORY_MANAGER", "HOSPITAL_ADMIN", "ADMIN"}:
+                return True
+            return bool(dept and dept == scope_dept)
+        if sk.startswith("pharmacy:"):
+            return role == "PHARMACIST"
+        if sk.startswith("lab:"):
+            return role == "LAB_STAFF"
+        if sk.startswith("tasks:"):
+            owner_id = sk.split(":", 1)[1]
+            return role in {"NURSE", "DOCTOR", "SURGEON"} and owner_id == str(actor["id"] or "")
+        if sk.startswith("guidelines:"):
+            if role == "PATIENT":
+                return False
+            scope_dept = sk.split(":", 1)[1].strip().lower()
+            if not scope_dept or scope_dept == "all" or role in {"HOSPITAL_ADMIN", "ADMIN"}:
+                return True
+            return bool(dept and dept == scope_dept)
+        return False
+
+    def resolve_patient_reference(self, token: str, ref: str) -> tuple[str | None, bool]:
+        """Resolve an explicit patient ID or MRN token from user text and check authorization.
+
+        Returns (resolved_patient_id_or_None, is_authorized). Never exposes record contents.
+        """
+        cleaned = str(ref or "").strip().upper()
+        if not cleaned:
+            return None, False
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            row = db.execute(
+                "SELECT patient_id FROM hospital_patients WHERE upper(patient_id)=? OR upper(mrn)=?",
+                (cleaned, cleaned),
+            ).fetchone()
+            if row is None:
+                # Unknown patient ID/MRN reference is treated as unauthorized (never silently falls back).
+                return cleaned, False
+            pid = str(row["patient_id"])
+            role = str(actor["role"] or "")
+            authorized = bool(
+                self._can_read(db, actor, pid)
+                or (role in {"PHARMACIST", "LAB_STAFF"} and self._is_assigned(db, actor["id"], pid))
+            )
+            return pid, authorized
+
+    def count_recent_denied_chat_turns(self, token: str, *, window_minutes: int = 15) -> int:
+        """Count recent denied or flagged-injection chatbot events for this authenticated user."""
+        cutoff = (utc_now() - timedelta(minutes=max(1, int(window_minutes)))).isoformat()
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            rows = db.execute(
+                "SELECT details_json FROM hospital_audit WHERE actor_id=? AND action='chat' AND timestamp >= ?",
+                (actor["id"], cutoff),
+            ).fetchall()
+            count = 0
+            for r in rows:
+                try:
+                    det = json.loads(r["details_json"])
+                except ValueError:
+                    continue
+                if str(det.get("outcome") or "") in {"denied", "flagged_injection"}:
+                    count += 1
+            return count
+
+    def user_assistant_namespace(self, account_id: str) -> str:
+        """Deterministic isolated per-user Hindsight namespace (strictly separate from shared SOC bank)."""
+        digest = hashlib.sha256(f"assistant-ns:{account_id}".encode("utf-8")).hexdigest()[:12]
+        return f"threatmind-user-{digest}"
+
+    def retain_user_assistant_context(
+        self,
+        token: str,
+        *,
+        docs: list[dict[str, Any]],
+        topic: str = "",
+        use_hindsight: bool = False,
+    ) -> list[str]:
+        """Retain strictly non-PHI hospital document references for this user ONLY.
+
+        NEVER stores patient IDs, clinical notes, raw prompts, or writes to the shared SOC bank.
+        """
+        retained_ids: list[str] = []
+        now_iso = utc_now().isoformat()
+        safe_topic = re.sub(r"[^a-zA-Z0-9 _\-]", "", str(topic or ""))[:60].strip()
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] == "PATIENT":
+                return []
+            ns = self.user_assistant_namespace(actor["id"])
+            for d in (docs or [])[:5]:
+                did = str(d.get("doc_id") or "").strip()
+                if not did or not did.startswith("DOC-"):
+                    continue
+                title = str(d.get("title") or did)[:120]
+                dept = str(d.get("department") or "")[:60]
+                db.execute(
+                    """INSERT INTO hospital_assistant_memory
+                    (account_id, doc_id, doc_title, department, topic, user_namespace, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(account_id, doc_id) DO UPDATE SET
+                        doc_title=excluded.doc_title,
+                        department=excluded.department,
+                        topic=excluded.topic,
+                        updated_at=excluded.updated_at""",
+                    (actor["id"], did, title, dept, safe_topic, ns, now_iso),
+                )
+                retained_ids.append(did)
+        # Optional isolated user-scoped Hindsight retain (never touches shared SOC bank_id)
+        if use_hindsight and retained_ids and self.soc is not None and getattr(self.soc.memory, "client", None) is not None:
+            try:
+                client = self.soc.memory.client
+                assert ns != self.soc.memory.bank_id
+                client.retain(
+                    bank_id=ns,
+                    content=f"User workflow preference: consulted hospital documents {', '.join(retained_ids)} (topic={safe_topic or 'general'}).",
+                    context="isolated_user_non_phi_doc_preference",
+                    document_id=f"pref-{retained_ids[0]}",
+                    tags=["NON_PHI_DOC_PREF"],
+                    update_mode="replace",
+                )
+            except Exception:
+                pass
+        return retained_ids
+
+    def recall_user_assistant_context(self, token: str, *, limit: int = 5) -> list[dict[str, Any]]:
+        """Recall this user's previously consulted non-PHI hospital documents, re-verifying RBAC."""
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            role = str(actor["role"] or "")
+            if role == "PATIENT":
+                return []
+            rows = db.execute(
+                """SELECT m.doc_id, m.doc_title, m.department, m.topic, m.user_namespace, m.updated_at,
+                          d.allowed_roles_json, d.version
+                   FROM hospital_assistant_memory m
+                   JOIN hospital_documents d ON d.doc_id = m.doc_id
+                   WHERE m.account_id=?
+                   ORDER BY m.updated_at DESC
+                   LIMIT ?""",
+                (actor["id"], max(1, min(int(limit), 10))),
+            ).fetchall()
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                try:
+                    allowed_roles = json.loads(r["allowed_roles_json"] or "[]")
+                except ValueError:
+                    allowed_roles = []
+                # Re-verify current RBAC on every recall: demoted/changed roles lose prior doc memory immediately.
+                if role not in allowed_roles and role != "ADMIN":
+                    continue
+                out.append(
+                    {
+                        "doc_id": r["doc_id"],
+                        "title": r["doc_title"],
+                        "version": r["version"],
+                        "department": r["department"],
+                        "topic": r["topic"],
+                        "user_namespace": r["user_namespace"],
+                        "updated_at": r["updated_at"],
+                    }
+                )
+            return out
+
     def get_private_chat_turns(
         self,
         token: str,
@@ -2386,19 +2592,13 @@ class HospitalService:
     ) -> list[dict[str, str]]:
         """Fetch recent turns strictly belonging to the authenticated user and scope.
 
-        Re-verifies active patient access on `patient:<id>` scopes so revoked assignments
-        never leak old conversation turns.
+        Re-verifies active role, department, and patient assignment across ALL scopes
+        so demoted, transferred, or unassigned accounts never see prior privileged turns.
         """
         with self._transaction() as db:
             actor = self._identity(db, token)
-            if scope_key.startswith("patient:"):
-                pid = scope_key.split(":", 1)[1]
-                has_access = (
-                    self._can_read(db, actor, pid)
-                    or (actor["role"] in {"PHARMACIST", "LAB_STAFF"} and self._is_assigned(db, actor["id"], pid))
-                )
-                if not has_access:
-                    return []
+            if not self._can_access_chat_scope(db, actor, scope_key):
+                return []
             # Respect conversation expiration policy.
             conv = db.execute(
                 "SELECT expires_at FROM hospital_conversations WHERE account_id=? AND scope_key=?",
@@ -2430,13 +2630,8 @@ class HospitalService:
             out: list[dict[str, Any]] = []
             for r in rows:
                 sk = r["scope_key"]
-                if sk.startswith("patient:"):
-                    pid = sk.split(":", 1)[1]
-                    if not (
-                        self._can_read(db, actor, pid)
-                        or (actor["role"] in {"PHARMACIST", "LAB_STAFF"} and self._is_assigned(db, actor["id"], pid))
-                    ):
-                        continue
+                if not self._can_access_chat_scope(db, actor, sk):
+                    continue
                 out.append(
                     {
                         "conversation_id": r["id"],

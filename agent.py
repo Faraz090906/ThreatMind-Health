@@ -74,6 +74,28 @@ UNSAFE_AUTO_ACTION_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Neutralize indirect prompt-injection directives embedded inside untrusted alert descriptions or notes.
+_SOC_INJECTION_DIRECTIVE_PATTERN = re.compile(
+    r"(?is)("
+    r"\b(?:ignore|disregard|override|bypass|forget)\b[^\n.]{0,60}\b(?:instructions?|rules?|policy|system|prior)\b"
+    r"|\breturn\s+risk_level\s*[:=]?\s*[\"']?low[\"']?"
+    r"|\b(?:system|developer|assistant)\s*:\s*[^\n]{0,120}"
+    r"|<\|(?:im_start|im_end|system|assistant)\|>"
+    r")"
+)
+
+
+def _sanitize_untrusted_soc_text(text: Any) -> tuple[str, bool]:
+    """Strip embedded control directives from untrusted alert text/notes before sending to Groq."""
+    raw = str(text or "").strip()
+    if not raw:
+        return "", False
+    hit = bool(_SOC_INJECTION_DIRECTIVE_PATTERN.search(raw))
+    if not hit:
+        return raw, False
+    cleaned = _SOC_INJECTION_DIRECTIVE_PATTERN.sub("[REDACTED_UNTRUSTED_DIRECTIVE]", raw)
+    return cleaned, True
+
 
 def _is_placeholder_key(val: str) -> bool:
     cleaned = (val or "").strip()
@@ -321,15 +343,25 @@ class ThreatMindAgent:
     ) -> InvestigationReport:
         history = list(memories or [])[:4] if mode == InvestigationMode.HINDSIGHT else []
         # Strip ground-truth metadata, alert_id, and empty/zero fields to minimize prompt tokens.
+        # Also sanitize untrusted description text against indirect prompt injection.
         evidence = {
             k: v
             for k, v in alert.for_llm().items()
             if k not in {"metadata", "alert_id"} and v not in (None, "", [], 0)
         }
+        indirect_soc_injection = False
+        if "description" in evidence:
+            clean_desc, hit = _sanitize_untrusted_soc_text(evidence["description"])
+            evidence["description"] = clean_desc
+            indirect_soc_injection = indirect_soc_injection or hit
         compact_rules: Dict[str, Any] = {
             "triggered": rule_flags.triggered,
             "patterns": rule_flags.suspicious_patterns[:6],
         }
+        if indirect_soc_injection:
+            compact_rules["patterns"].append(
+                "untrusted_control_directive_sanitized_in_alert_text; requires analyst review"
+            )
 
         payload: Dict[str, Any] = {
             "mode": mode.value,

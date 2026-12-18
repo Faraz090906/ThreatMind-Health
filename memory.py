@@ -182,7 +182,17 @@ def _alert_fields(alert: Alert) -> Dict[str, Any]:
         "chain_id": str(_value(alert, "attack_chain_id", "chain_id", default="") or ""),
         "event_type": str(meta.get("event_type") or ""),
         "outcome": str(meta.get("outcome") or ""),
-        "resource_ref": str(meta.get("resource_ref") or meta.get("resource_reference") or ""),
+        "resource_ref": (
+            f"ref:{hashlib.sha256(str(raw_ref).encode('utf-8')).hexdigest()[:12]}"
+            if (raw_ref := str(meta.get("resource_ref") or meta.get("resource_reference") or "").strip())
+            else ""
+        ),
+        "indicator_tags": [
+            str(t).strip().lower()[:40]
+            for t in (meta.get("indicator_tags") or [])
+            if str(t).strip()
+        ][:6] if isinstance(meta.get("indicator_tags"), (list, tuple, set)) else [],
+        "prompt_injection_detected": bool(meta.get("prompt_injection_detected")),
     }
 
 
@@ -571,6 +581,9 @@ class ThreatMindMemory:
             f"[Case {cid}] Investigation Findings (Risk={risk_str}): {summary}",
             f"[Case {cid}] Frameworks: HIPAA=[{', '.join(map(str, hipaa)) or 'None'}]; MITRE=[{', '.join(map(str, mitre)) or 'None'}].",
         ]
+        if fields["indicator_tags"] or fields["prompt_injection_detected"]:
+            tag_list = ", ".join(fields["indicator_tags"]) or "prompt_injection_detected"
+            parts.append(f"[Case {cid}] Sanitized Security Indicators: {tag_list}.")
         if linked:
             parts.append(f"[Case {cid}] Established Related Incidents: {', '.join(map(str, linked))}.")
         if analyst_note.strip():
@@ -636,6 +649,8 @@ class ThreatMindMemory:
             "outcome": fields["outcome"],
             "resource_ref": fields["resource_ref"],
             "user_role": fields["user_role"],
+            "indicator_tags": fields["indicator_tags"],
+            "prompt_injection_detected": fields["prompt_injection_detected"],
             "linked_incidents": linked,
             "note": resolved_note,
             "occurred_at": fields["timestamp"],
@@ -752,6 +767,10 @@ class ThreatMindMemory:
             segments.append(f"event:{fields['event_type']}")
         if fields["outcome"]:
             segments.append(f"outcome:{fields['outcome']}")
+        if fields["indicator_tags"]:
+            segments.append(f"indicators:{','.join(fields['indicator_tags'])}")
+        if fields["prompt_injection_detected"]:
+            segments.append("prompt_injection_detected")
         if fields["user_role"]:
             segments.append(f"role:{fields['user_role']}")
         segments.append(f"surface:{fields['surface']}")
@@ -1210,12 +1229,9 @@ class ThreatMindMemory:
         cur_hour: Optional[int] = None
         if isinstance(alert.timestamp, datetime):
             cur_hour = alert.timestamp.hour
-        approved_internal = {
-            "ehr.hospital.internal",
-            "pacs.hospital.internal",
-            "sso.hospital.internal",
-            "fhir.hospital.internal",
-        }
+        from backend.rules import APPROVED_DOMAINS
+
+        approved_internal = set(APPROVED_DOMAINS)
         raw_cur_domain = (cur["external_domain"] or "").strip().lower()
         cur_domain = "" if raw_cur_domain in approved_internal else raw_cur_domain
         cur_phi = {p.lower() for p in cur["phi_types"] if p}
@@ -1488,6 +1504,17 @@ class ThreatMindMemory:
                     value = str(fields.get(field_key) or "").strip()
                     if value and value.lower() == str(meta.get(meta_key, "")).strip().lower():
                         score += weight
+                # Correlate repeated suspicious/blocked chatbot probes via sanitized indicator tags (zero raw prompts/PHI).
+                cur_tags = set(fields.get("indicator_tags") or [])
+                rec_tags = {
+                    str(t).strip().lower()
+                    for t in (meta.get("indicator_tags") or [])
+                    if str(t).strip()
+                }
+                if cur_tags and (cur_tags & rec_tags):
+                    score += 0.25
+                if fields.get("prompt_injection_detected") and meta.get("prompt_injection_detected"):
+                    score += 0.15
             if score >= 0.14:
                 # Keep raw score uncapped during sorting so strong multi-attribute matches outrank partial ties.
                 scored.append((round(score, 4), record))
