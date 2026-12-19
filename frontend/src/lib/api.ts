@@ -77,4 +77,63 @@ export const api = {
     }>('/eval'),
   runEval: (limit: number, live: boolean) =>
     request<{ result: Record<string, unknown>; history?: Record<string, unknown>[] }>('/eval/run', { limit, live }),
+  getIntegrationsStatus: () =>
+    request<{
+      hindsight: { configured: boolean; live: boolean; backend: string; bank_id: string; retained_count: number };
+      groq: { configured: boolean; model: string; fallback_model: string };
+      band_ai: {
+        installed: boolean;
+        ready: boolean;
+        status: string;
+        room_id: string;
+        setup_hint: string;
+        agents: Array<{ id: string; name: string; responsibility: string }>;
+      };
+      hermes: {
+        hermes_cli_installed: boolean;
+        bridge_endpoint: string;
+        mode: string;
+        auto_retain: boolean;
+        target_bank_id: string;
+        phi_isolation_enforced: boolean;
+        status: string;
+        setup_hint: string;
+      };
+    }>('/integrations/status'),
+  runBandHandoff: (alertId: string, opts?: { live_send?: boolean; room_id?: string }) =>
+    request<{
+      band_status: string;
+      band_ready: boolean;
+      room_id: string;
+      delivery_status: string;
+      sent_count: number;
+      errors: string[];
+      handoffs: Array<{
+        agent_id: string;
+        agent_name: string;
+        alert_id: string;
+        message: string;
+        privacy_scrubbed: boolean;
+        stripped_keys?: string[];
+        redacted_patterns?: string[];
+      }>;
+    }>(`/integrations/band/handoff/${id(alertId)}`, opts || { live_send: false }),
+  queryHermes: (question: string) =>
+    request<{
+      bridge: string;
+      auto_retain: boolean;
+      phi_isolation_enforced: boolean;
+      bank_id: string;
+      memory_backend: string;
+      question: string;
+      answer: string;
+      incident_ids: string[];
+      recalled_incidents: Array<{
+        incident_id: string;
+        analyst_verdict?: string;
+        summary?: string;
+      }>;
+      reflection_live: boolean;
+      reflection_summary?: string;
+    }>('/integrations/hermes/query', { question }),
 };

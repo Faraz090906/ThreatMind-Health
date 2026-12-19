@@ -31,6 +31,65 @@ import type {
   Surface,
 } from '../types/api';
 
+function parseBandHandoffMessage(raw: string): Array<{ label: string; value: string }> {
+  const cleaned = raw.replace(/^\[[^\]]+\]\s*/, '').trim();
+  const parts = cleaned
+    .split(/\s*\|\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const items: Array<{ label: string; value: string }> = [];
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    const colIdx = part.indexOf(':');
+    const splitAt =
+      eqIdx > 0 && (colIdx === -1 || eqIdx < colIdx)
+        ? eqIdx
+        : colIdx > 0 && colIdx < 28
+          ? colIdx
+          : -1;
+    if (splitAt > 0) {
+      items.push({
+        label: part.slice(0, splitAt).trim(),
+        value: part.slice(splitAt + 1).trim(),
+      });
+    } else {
+      items.push({ label: 'Note', value: part });
+    }
+  }
+  return items;
+}
+
+function parseMemorySummary(raw: string): {
+  meta: Array<{ label: string; value: string }>;
+  notes: string[];
+} {
+  const parts = String(raw || '')
+    .split(/\s*\|\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const meta: Array<{ label: string; value: string }> = [];
+  const notes: string[] = [];
+  const seen = new Set<string>();
+
+  for (const part of parts) {
+    const match = part.match(/^(When|Where|Involving|Surface|Account|App|Entity):\s*(.+)$/i);
+    if (match) {
+      const key = `${match[1].toLowerCase()}:${match[2].trim().toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        meta.push({ label: match[1], value: match[2].trim() });
+      }
+    } else {
+      const norm = part.toLowerCase().replace(/\s+/g, ' ');
+      if (!seen.has(norm)) {
+        seen.add(norm);
+        notes.push(part);
+      }
+    }
+  }
+  return { meta, notes };
+}
+
 const RULE_KEYS: Array<{ key: string; label: string }> = [
   { key: 'possible_phi', label: 'possible_phi' },
   { key: 'off_hours', label: 'off_hours' },
@@ -376,8 +435,24 @@ export function InvestigationPage({
   const [recallBudget, setRecallBudget] = useState<'low' | 'mid' | 'high'>('high');
   const [eventIdQuery, setEventIdQuery] = useState('');
   const [railFilter, setRailFilter] = useState<'ANOMALIES' | 'ALL' | 'HOSP' | 'DENIED' | 'PENDING'>('ANOMALIES');
-  const [showMemories, setShowMemories] = useState(false);
-  const [showDiffs, setShowDiffs] = useState(false);
+  const [viewStep, setViewStep] = useState<'queue' | 'results'>('queue');
+  const [resultTab, setResultTab] = useState<'comparison' | 'memory' | 'diffs' | 'band'>('comparison');
+  const [bandRoomId, setBandRoomId] = useState('');
+  const [bandLoading, setBandLoading] = useState(false);
+  const [bandResult, setBandResult] = useState<{
+    band_status: string;
+    band_ready: boolean;
+    delivery_status: string;
+    sent_count: number;
+    errors: string[];
+    handoffs: Array<{
+      agent_id: string;
+      agent_name: string;
+      message: string;
+      privacy_scrubbed: boolean;
+    }>;
+  } | null>(null);
+  const [bandError, setBandError] = useState<string | null>(null);
 
   const [showTester, setShowTester] = useState(false);
   const [testSurface, setTestSurface] = useState<Surface>('CHATBOT_AI');
@@ -392,8 +467,10 @@ export function InvestigationPage({
   const loadAlertInvestigation = async (id: string) => {
     if (!id) return;
     setLoading(true);
-    setShowMemories(false);
-    setShowDiffs(false);
+    setViewStep('queue');
+    setResultTab('comparison');
+    setBandResult(null);
+    setBandError(null);
     setError(null);
     setVerdictBanner(null);
     try {
@@ -420,6 +497,9 @@ export function InvestigationPage({
     try {
       const res = await api.runInvestigation(selectedAlertId, 'DUAL', recallBudget);
       setData(res);
+      setResultTab('comparison');
+      setViewStep('results');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       await onVerdictSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Investigation failed.');
@@ -708,7 +788,7 @@ export function InvestigationPage({
           <SkeletonBlock className="h-44" />
           <SkeletonBlock className="h-96" />
         </div>
-      ) : (
+      ) : viewStep === 'queue' || !data?.investigated ? (
         <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
           {/* Sleek Left Vertical Alert Rail (no heavy boxes) */}
           <aside className="xl:col-span-3 space-y-3 xl:border-r xl:border-[#00F0FF]/15 xl:pr-5">
@@ -844,6 +924,69 @@ export function InvestigationPage({
             </GlassCard>
           </div>
 
+          {/* Action Banner on Queue Step */}
+          <div className="forest-panel px-6 py-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <SectionLabel className="text-[#00F0FF]">
+                {data?.investigated ? 'Investigation Ready' : 'Ready to Investigate'}
+              </SectionLabel>
+              <p className="mt-1.5 text-sm text-[#F5F7FA]">
+                {data?.investigated
+                  ? 'This alert already has a Dual Investigation report. Open the full workspace or re-run with a new recall budget.'
+                  : 'Click Run Dual Investigation to open the full Stateless vs. Hindsight comparison, Memory Connections, and Band AI Room.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {data?.investigated && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResultTab('comparison');
+                    setViewStep('results');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="lime-ghost-btn px-4 py-2.5 text-xs font-bold"
+                >
+                  View Results Workspace →
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleRun}
+                disabled={running}
+                className="lime-cta inline-flex items-center gap-2 px-4 py-2.5 text-xs"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {running ? 'Running Dual Investigation...' : 'Run Dual Investigation'}
+              </button>
+            </div>
+          </div>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* STEP 2: FULL-WIDTH INVESTIGATION RESULTS WORKSPACE (no left rail clutter) */
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewStep('queue');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="lime-ghost-btn px-3.5 py-2 text-xs font-bold"
+              >
+                ← Back to Alert Queue
+              </button>
+              <span className="font-mono text-lg font-extrabold text-[#FCEE0A]">{alert?.alert_id}</span>
+              {alert && <SurfaceBadge surface={alert.surface} />}
+              <StatusPill status={data?.status || alert?.status} />
+            </div>
+            <RiskBadge level={data?.hindsight?.risk_level || data?.stateless?.risk_level} />
+          </div>
+
           {data?.comparison && (
             <div className="forest-panel px-5 py-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -901,200 +1044,369 @@ export function InvestigationPage({
             </div>
           )}
 
-          {!data?.investigated ? (
-            <div className="forest-panel px-6 py-8 text-center">
-              <SectionLabel className="text-[#00F0FF]">Ready to Investigate</SectionLabel>
-              <p className="mt-2 text-sm text-[#F5F7FA]">
-                Click <strong>Run Dual Investigation</strong> above to compare <strong>Stateless</strong> vs.{' '}
-                <strong>Hindsight-Assisted</strong> analysis for this alert.
-              </p>
-              <p className="mt-1 text-xs text-[#94A3B8]">
-                Historical memory connections and behavioural deviations will appear cleanly once the run finishes.
-              </p>
-            </div>
-          ) : (
-            <>
-          {/* Dual Investigation Environments */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <ForensicsEnvironment
-              title="STATELESS ENVIRONMENT"
-              subtitle="Isolated current alert + deterministic rules only"
-              report={data?.stateless}
-              isHindsight={false}
-            />
-            <ForensicsEnvironment
-              title="HINDSIGHT-ASSISTED ENVIRONMENT"
-              subtitle="Current alert + rules + persistent Hindsight memory"
-              report={data?.hindsight}
-              isHindsight={true}
-            />
+          {/* Clean Sub-Page Workspace Tabs */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+            {[
+              { id: 'comparison', label: 'Dual Comparison' },
+              { id: 'memory', label: `Historical Memory (${data?.recalled_memories?.length ?? 0})` },
+              {
+                id: 'diffs',
+                label: `Behavioural Differences (${(data?.workflow_comparisons || []).reduce((acc, wc) => acc + (wc.deviations?.length || 0), 0)})`,
+              },
+              { id: 'band', label: 'Band AI 3-Agent Room' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setResultTab(t.id as 'comparison' | 'memory' | 'diffs' | 'band')}
+                className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                  resultTab === t.id ? 'bg-[#FCEE0A] text-[#07070B]' : 'lime-ghost-btn'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
 
-          {/* Progressive-disclosure toggles for Memory & Behavioural Details */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowMemories((v) => !v)}
-              className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-                showMemories
-                  ? 'bg-[#FCEE0A] text-[#07070B]'
-                  : 'lime-ghost-btn'
-              }`}
-            >
-              {showMemories ? '▾' : '▸'} Historical Memory Connections ({data?.recalled_memories?.length ?? 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowDiffs((v) => !v)}
-              className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-                showDiffs
-                  ? 'bg-[#00F0FF] text-[#07070B]'
-                  : 'lime-ghost-btn'
-              }`}
-            >
-              {showDiffs ? '▾' : '▸'} Behavioural Differences (
-              {(data?.workflow_comparisons || []).reduce((acc, wc) => acc + (wc.deviations?.length || 0), 0)})
-            </button>
-          </div>
+          {resultTab === 'comparison' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <ForensicsEnvironment
+                  title="STATELESS ENVIRONMENT"
+                  subtitle="Isolated current alert + deterministic rules only"
+                  report={data?.stateless}
+                  isHindsight={false}
+                />
+                <ForensicsEnvironment
+                  title="HINDSIGHT-ASSISTED ENVIRONMENT"
+                  subtitle="Current alert + rules + persistent Hindsight memory"
+                  report={data?.hindsight}
+                  isHindsight={true}
+                />
+              </div>
 
-          {/* Expandable Memory Connections & Behavioural Differences */}
-          {(showMemories || showDiffs) && (
-            <div className={`grid grid-cols-1 gap-6 ${showMemories && showDiffs ? 'xl:grid-cols-12' : ''}`}>
-              {showMemories && (
-                <GlassCard className={`p-6 ${showDiffs ? 'xl:col-span-5' : ''}`}>
-                  <div className="flex items-center justify-between">
-                    <SectionLabel>Historical Memory Connections</SectionLabel>
-                    <span className="text-xs font-semibold text-[#FCEE0A]">
-                      {data?.recalled_memories?.length ?? 0} retrieved
-                    </span>
-                  </div>
-                  {data?.recalled_memories && data.recalled_memories.length > 0 ? (
-                    <div className="mt-4 space-y-3">
-                      {data.recalled_memories.map((mem) => (
-                        <div key={mem.memory_id} className="border-l-2 border-white/10 bg-[#07070B]/60 p-3.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-xs font-bold text-[#FCEE0A]">{mem.incident_id}</span>
-                            <div className="flex items-center gap-2">
-                              {mem.analyst_verdict && (
-                                <span className="bg-[#1E1C07] px-2 py-0.5 text-[10px] font-semibold text-[#00F0FF]">
-                                  {mem.analyst_verdict}
-                                </span>
-                              )}
-                              {typeof mem.relevance_score === 'number' && (
-                                <span className="text-[11px] text-[#94A3B8]">{mem.relevance_score.toFixed(2)}</span>
-                              )}
-                            </div>
-                          </div>
-                          <p className="mt-1.5 text-xs text-[#94A3B8] line-clamp-3">{mem.summary}</p>
-                        </div>
-                      ))}
+              {alert && (
+                <GlassCard elevated className="p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <SectionLabel className="text-[#FCEE0A]">Analyst Decision Interface</SectionLabel>
+                      <p className="mt-1 text-xs text-[#94A3B8]">
+                        Advisory boundary enforced — ThreatMind never auto-locks accounts, blocks IPs, or modifies EHR data.
+                      </p>
                     </div>
-                  ) : (
-                    <p className="mt-4 text-xs text-[#94A3B8]">No historical memories retrieved for this alert.</p>
-                  )}
-                </GlassCard>
-              )}
-
-              {showDiffs && (
-                <GlassCard className={`p-6 ${showMemories ? 'xl:col-span-7' : ''}`}>
-                  <SectionLabel>Behavioural Differences</SectionLabel>
-                  <div className="mt-4 overflow-x-auto">
-                    {data?.workflow_comparisons &&
-                    data.workflow_comparisons.some((wc) => wc.deviations && wc.deviations.length > 0) ? (
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-white/10 text-[11px] uppercase text-[#94A3B8]">
-                            <th className="py-2 pr-3">Attribute</th>
-                            <th className="py-2 px-3">Previous</th>
-                            <th className="py-2 px-3">Current</th>
-                            <th className="py-2 px-3">Deviation</th>
-                            <th className="py-2 pl-3">Evidence</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/8">
-                          {data.workflow_comparisons.flatMap((wc) =>
-                            (wc.deviations || []).map((dev, idx) => (
-                              <tr key={`${wc.incident_id}-${idx}`}>
-                                <td className="py-3 pr-3 font-semibold text-[#F5F7FA]">{dev.attribute}</td>
-                                <td className="py-3 px-3 text-[#94A3B8]">{dev.baseline}</td>
-                                <td className="py-3 px-3 font-semibold text-[#FCEE0A]">{dev.current}</td>
-                                <td className="py-3 px-3">
-                                  <RiskBadge level={dev.severity} />
-                                </td>
-                                <td className="py-3 pl-3 text-[#94A3B8]">
-                                  [{wc.incident_id}] {dev.reason}
-                                </td>
-                              </tr>
-                            )),
-                          )}
-                        </tbody>
-                      </table>
-                    ) : (
-                      <p className="text-xs text-[#94A3B8]">No behavioural deviations observed against recalled baselines.</p>
+                    {alert.verdict && (
+                      <span className="rounded-xl bg-[#FCEE0A] px-3 py-1 text-xs font-bold text-[#07070B]">
+                        Verdict: {alert.verdict.verdict}
+                      </span>
                     )}
                   </div>
+
+                  <div className="mt-4 flex flex-col gap-3">
+                    <textarea
+                      rows={2}
+                      value={verdictNote}
+                      onChange={(e) => setVerdictNote(e.target.value)}
+                      placeholder="Document your forensic verification rationale..."
+                      className="w-full rounded-xl border border-white/10 bg-[#07070B]/85 px-4 py-2.5 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-white/15 focus:outline-none"
+                    />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        disabled={savingVerdict}
+                        onClick={() => handleVerdict('CONFIRMED_THREAT')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF003C]/45 bg-[#FF003C]/15 px-4 py-2 text-xs font-semibold text-[#FF3366] hover:bg-[#FF003C]/25 disabled:opacity-50"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        Confirmed Threat
+                      </button>
+                      <button
+                        disabled={savingVerdict}
+                        onClick={() => handleVerdict('FALSE_POSITIVE')}
+                        className="lime-cta inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        False Positive
+                      </button>
+                      <button
+                        disabled={savingVerdict}
+                        onClick={() => handleVerdict('NEEDS_FURTHER_INVESTIGATION')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF8A3D]/45 bg-[#FF8A3D]/15 px-4 py-2 text-xs font-semibold text-[#FFA35C] hover:bg-[#FF8A3D]/25 disabled:opacity-50"
+                      >
+                        <Cpu className="h-3.5 w-3.5" />
+                        Needs Further Investigation
+                      </button>
+                    </div>
+                  </div>
                 </GlassCard>
               )}
             </div>
           )}
-            </>
+
+          {resultTab === 'memory' && (
+            <GlassCard className="p-6">
+              <div className="flex items-center justify-between">
+                <SectionLabel>Historical Memory Connections</SectionLabel>
+                <span className="text-xs font-semibold text-[#FCEE0A]">
+                  {data?.recalled_memories?.length ?? 0} retrieved
+                </span>
+              </div>
+              {data?.recalled_memories && data.recalled_memories.length > 0 ? (
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {data.recalled_memories.map((mem) => {
+                    const parsed = parseMemorySummary(mem.summary);
+                    const explanation = data.recall_explanations?.find(
+                      (e) => e.incident_id === mem.incident_id,
+                    );
+                    const isThreat = mem.analyst_verdict === 'CONFIRMED_THREAT';
+                    return (
+                      <div
+                        key={mem.memory_id}
+                        className={`border-l-2 ${
+                          isThreat ? 'border-[#FF003C]' : 'border-[#00F0FF]'
+                        } bg-[#07070B]/75 p-4 space-y-3`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-sm font-bold text-[#FCEE0A]">{mem.incident_id}</span>
+                          <div className="flex items-center gap-2">
+                            {mem.analyst_verdict && (
+                              <span
+                                className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  isThreat
+                                    ? 'bg-[#FF003C]/15 text-[#FF3366]'
+                                    : 'bg-[#00F0FF]/12 text-[#00F0FF]'
+                                }`}
+                              >
+                                {mem.analyst_verdict}
+                              </span>
+                            )}
+                            {typeof mem.relevance_score === 'number' && (
+                              <span className="font-mono text-[11px] text-[#94A3B8]">
+                                Score {mem.relevance_score.toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {parsed.meta.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {parsed.meta.map((m, i) => (
+                              <span
+                                key={i}
+                                className="bg-[#0D0E17] border border-white/10 px-2.5 py-1 text-[11px] text-[#F5F7FA]"
+                              >
+                                <span className="font-mono uppercase text-[10px] text-[#94A3B8] mr-1">
+                                  {m.label}:
+                                </span>
+                                {m.value}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <ul className="space-y-1.5 text-xs leading-relaxed text-[#E2E8F0]">
+                          {parsed.notes.slice(0, 4).map((note, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <span className={isThreat ? 'text-[#FF3366]' : 'text-[#00F0FF]'}>•</span>
+                              <span>{note}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {explanation?.why_relevant && (
+                          <div className="border-t border-white/8 pt-2 text-[11px] text-[#94A3B8]">
+                            <strong className="text-[#00F0FF] uppercase font-mono text-[10px] mr-1.5">
+                              Why Linked:
+                            </strong>
+                            {explanation.why_relevant}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-4 text-xs text-[#94A3B8]">No historical memories retrieved for this alert.</p>
+              )}
+            </GlassCard>
           )}
 
-          {/* Human Analyst Decision Interface */}
-          <GlassCard elevated className="p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <SectionLabel className="text-[#FCEE0A]">Analyst Decision Interface</SectionLabel>
-                <p className="mt-1 text-xs text-[#94A3B8]">
-                  Advisory boundary enforced — ThreatMind never auto-locks accounts, blocks IPs, or modifies EHR data.
-                </p>
+          {resultTab === 'diffs' && (
+            <GlassCard className="p-6">
+              <SectionLabel>Behavioural Differences</SectionLabel>
+              <div className="mt-4 overflow-x-auto">
+                {data?.workflow_comparisons &&
+                data.workflow_comparisons.some((wc) => wc.deviations && wc.deviations.length > 0) ? (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-[11px] uppercase text-[#94A3B8]">
+                        <th className="py-2 pr-3">Attribute</th>
+                        <th className="py-2 px-3">Previous</th>
+                        <th className="py-2 px-3">Current</th>
+                        <th className="py-2 px-3">Deviation</th>
+                        <th className="py-2 pl-3">Evidence</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/8">
+                      {data.workflow_comparisons.flatMap((wc) =>
+                        (wc.deviations || []).map((dev, idx) => (
+                          <tr key={`${wc.incident_id}-${idx}`}>
+                            <td className="py-3 pr-3 font-semibold text-[#F5F7FA]">{dev.attribute}</td>
+                            <td className="py-3 px-3 text-[#94A3B8]">{dev.baseline}</td>
+                            <td className="py-3 px-3 font-semibold text-[#FCEE0A]">{dev.current}</td>
+                            <td className="py-3 px-3">
+                              <RiskBadge level={dev.severity} />
+                            </td>
+                            <td className="py-3 pl-3 text-[#94A3B8]">
+                              [{wc.incident_id}] {dev.reason}
+                            </td>
+                          </tr>
+                        )),
+                      )}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-xs text-[#94A3B8]">No behavioural deviations observed against recalled baselines.</p>
+                )}
               </div>
-              {alert.verdict && (
-                <span className="rounded-xl bg-[#FCEE0A] px-3 py-1 text-xs font-bold text-[#07070B]">
-                  Verdict: {alert.verdict.verdict}
-                </span>
-              )}
-            </div>
+            </GlassCard>
+          )}
 
-            <div className="mt-4 flex flex-col gap-3">
-              <textarea
-                rows={2}
-                value={verdictNote}
-                onChange={(e) => setVerdictNote(e.target.value)}
-                placeholder="Document your forensic verification rationale..."
-                className="w-full rounded-xl border border-white/10 bg-[#07070B]/85 px-4 py-2.5 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-white/15 focus:outline-none"
-              />
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  disabled={savingVerdict}
-                  onClick={() => handleVerdict('CONFIRMED_THREAT')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF003C]/45 bg-[#FF003C]/15 px-4 py-2 text-xs font-semibold text-[#FF3366] hover:bg-[#FF003C]/25 disabled:opacity-50"
-                >
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  Confirmed Threat
-                </button>
-                <button
-                  disabled={savingVerdict}
-                  onClick={() => handleVerdict('FALSE_POSITIVE')}
-                  className="lime-cta inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs disabled:opacity-50"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  False Positive
-                </button>
-                <button
-                  disabled={savingVerdict}
-                  onClick={() => handleVerdict('NEEDS_FURTHER_INVESTIGATION')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF8A3D]/45 bg-[#FF8A3D]/15 px-4 py-2 text-xs font-semibold text-[#FFA35C] hover:bg-[#FF8A3D]/25 disabled:opacity-50"
-                >
-                  <Cpu className="h-3.5 w-3.5" />
-                  Needs Further Investigation
-                </button>
+          {resultTab === 'band' && (
+            <GlassCard className="p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <SectionLabel className="text-[#FCEE0A]">Band AI Multi-Agent Room</SectionLabel>
+                  <p className="mt-1 text-xs text-[#94A3B8]">
+                    Sanitized 3-agent handoff (<strong>Investigation Agent</strong> · <strong>Memory Agent</strong> ·{' '}
+                    <strong>Verification Agent</strong>) through Privacy Gateway — zero raw PHI or credentials.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={bandRoomId}
+                    onChange={(e) => setBandRoomId(e.target.value)}
+                    placeholder="Optional Band Room ID"
+                    className="w-44 border border-white/10 bg-[#07070B] px-3 py-1.5 text-xs text-[#F5F7FA] placeholder-[#94A3B8]"
+                  />
+                  <button
+                    type="button"
+                    disabled={bandLoading}
+                    onClick={async () => {
+                      if (!selectedAlertId) return;
+                      setBandLoading(true);
+                      setBandError(null);
+                      try {
+                        const res = await api.runBandHandoff(selectedAlertId, {
+                          live_send: Boolean(bandRoomId.trim()),
+                          ...(bandRoomId.trim() ? { room_id: bandRoomId.trim() } : {}),
+                        });
+                        setBandResult(res);
+                      } catch (err) {
+                        setBandError(err instanceof Error ? err.message : 'Failed to run Band handoff.');
+                      } finally {
+                        setBandLoading(false);
+                      }
+                    }}
+                    className="lime-cta px-3.5 py-1.5 text-xs"
+                  >
+                    {bandLoading ? 'Generating...' : 'Run 3-Agent Handoff'}
+                  </button>
+                </div>
               </div>
-            </div>
-          </GlassCard>
-              </>
-            )}
-          </div>
+
+              {bandError && <div className="text-xs text-[#FF3366]">{bandError}</div>}
+
+              {bandResult ? (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <span className="bg-[#07070B] px-2.5 py-1 text-[#00F0FF]">
+                      Band Status: {bandResult.band_status}
+                    </span>
+                    <span className="bg-[#07070B] px-2.5 py-1 text-[#FCEE0A]">
+                      Delivery: {bandResult.delivery_status}
+                    </span>
+                    <span className="bg-[#07070B] px-2.5 py-1 text-[#94A3B8]">
+                      Privacy Gateway: Sanitized
+                    </span>
+                  </div>
+                  <div className="space-y-3">
+                    {bandResult.handoffs.map((h, idx) => {
+                      const nextTarget =
+                        idx === 0
+                          ? 'Handoff → @Memory Agent'
+                          : idx === 1
+                            ? 'Handoff → @Verification Agent'
+                            : 'Handoff → @Human SOC Analyst';
+                      const accent =
+                        idx === 0
+                          ? 'border-[#00F0FF]'
+                          : idx === 1
+                            ? 'border-[#FCEE0A]'
+                            : 'border-[#10B981]';
+                      const segments = parseBandHandoffMessage(h.message);
+                      return (
+                        <div key={h.agent_id} className={`border-l-2 ${accent} bg-[#07070B]/75 p-4 space-y-3`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <span className="inline-flex h-6 w-6 items-center justify-center bg-[#0D0E17] border border-white/15 font-mono text-[10px] font-bold text-[#FCEE0A]">
+                                0{idx + 1}
+                              </span>
+                              <span className="text-sm font-bold text-[#F5F7FA]">{h.agent_name}</span>
+                              <span className="text-[11px] font-mono text-[#94A3B8]">{nextTarget}</span>
+                            </div>
+                            <span className="bg-[#0D0E17] border border-[#00F0FF]/30 px-2 py-0.5 text-[10px] font-mono uppercase text-[#00F0FF]">
+                              {h.privacy_scrubbed ? 'PHI-Safe · Sanitized' : 'Review'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {segments.map((seg, sIdx) => {
+                              const isLong =
+                                seg.value.length > 75 ||
+                                seg.label.toLowerCase().includes('summary') ||
+                                seg.label.toLowerCase().includes('what memory') ||
+                                seg.label.toLowerCase().includes('deviation');
+                              const listParts = seg.label.toLowerCase().includes('deviation')
+                                ? seg.value.split(/\s*;\s*/).filter(Boolean)
+                                : null;
+                              return (
+                                <div
+                                  key={sIdx}
+                                  className={`bg-[#0D0E17]/90 px-3 py-2 border border-white/8 ${
+                                    isLong ? 'sm:col-span-2' : ''
+                                  }`}
+                                >
+                                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                                    {seg.label}
+                                  </div>
+                                  {listParts && listParts.length > 1 ? (
+                                    <ul className="mt-1 space-y-1 text-xs text-[#F5F7FA]">
+                                      {listParts.map((item, lIdx) => (
+                                        <li key={lIdx} className="flex items-start gap-2">
+                                          <span className="text-[#FCEE0A]">•</span>
+                                          <span>{item}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <div className="mt-0.5 text-xs leading-relaxed text-[#F5F7FA]">{seg.value}</div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-[#94A3B8]">
+                  Click <strong>Run 3-Agent Handoff</strong> to generate sanitized Band room messages for this alert.
+                </p>
+              )}
+            </GlassCard>
+          )}
         </div>
       )}
     </div>

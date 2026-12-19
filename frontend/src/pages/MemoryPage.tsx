@@ -77,6 +77,34 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
   const positionsRef = useRef<Record<string, { x: number; y: number }>>({});
   const viewportRef = useRef<{ zoom: number; pan: { x: number; y: number } } | null>(null);
   const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL');
+  const [hermesQuery, setHermesQuery] = useState('');
+  const [hermesLoading, setHermesLoading] = useState(false);
+  const [hermesError, setHermesError] = useState<string | null>(null);
+  const [hermesResult, setHermesResult] = useState<{
+    auto_retain: boolean;
+    phi_isolation_enforced: boolean;
+    bank_id: string;
+    memory_backend: string;
+    answer: string;
+    incident_ids: string[];
+    recalled_incidents: Array<{ incident_id: string; analyst_verdict?: string; summary?: string }>;
+  } | null>(null);
+
+  const runHermesLookup = async (q: string) => {
+    const clean = q.trim();
+    if (!clean) return;
+    setHermesQuery(clean);
+    setHermesLoading(true);
+    setHermesError(null);
+    try {
+      const res = await api.queryHermes(clean);
+      setHermesResult(res);
+    } catch (err) {
+      setHermesError(err instanceof Error ? err.message : 'Hermes query failed.');
+    } finally {
+      setHermesLoading(false);
+    }
+  };
 
   const loadAll = async () => {
     setLoading(true);
@@ -565,6 +593,87 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             </div>
           )}
         </div>
+      </GlassCard>
+
+      {/* Hermes Read-Only SOC Memory Bridge (auto_retain=false) */}
+      <GlassCard className="p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <SectionLabel className="text-[#00F0FF]">Hermes Read-Only SOC Memory Bridge</SectionLabel>
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              Query verified historical analyst verdicts in the shared Hindsight SOC bank — never touches private
+              patient records or hospital chatbot banks.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase">
+            <span className="bg-[#07070B] px-2.5 py-1 text-[#FCEE0A]">auto_retain: false</span>
+            <span className="bg-[#07070B] px-2.5 py-1 text-[#00F0FF]">PHI Isolation: ON</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {[
+            'Why was the Radiology backup alert flagged when an earlier backup was marked false positive?',
+            'Why was the 2 AM ER alert marked false positive?',
+          ].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => runHermesLookup(preset)}
+              className="lime-ghost-btn px-3 py-1.5 text-[11px]"
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runHermesLookup(hermesQuery);
+          }}
+          className="flex flex-wrap gap-2"
+        >
+          <input
+            type="text"
+            value={hermesQuery}
+            onChange={(e) => setHermesQuery(e.target.value)}
+            placeholder="Ask Hermes about past SOC verdicts (read-only)..."
+            className="flex-1 min-w-[240px] border border-white/10 bg-[#07070B] px-3.5 py-2 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-[#00F0FF] focus:outline-none"
+          />
+          <button type="submit" disabled={hermesLoading} className="lime-cta px-4 py-2 text-xs">
+            {hermesLoading ? 'Querying...' : 'Ask Hermes'}
+          </button>
+        </form>
+
+        {hermesError && <div className="text-xs text-[#FF3366]">{hermesError}</div>}
+
+        {hermesResult && (
+          <div className="space-y-3 border-l-2 border-[#00F0FF]/50 bg-[#07070B]/70 p-4 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-[#94A3B8]">
+              <span>Bank: <strong className="text-[#FCEE0A]">{hermesResult.bank_id}</strong></span>
+              <span>·</span>
+              <span>Backend: <strong className="text-[#00F0FF]">{hermesResult.memory_backend}</strong></span>
+              <span>·</span>
+              <span>Matched: <strong className="text-[#F5F7FA]">{hermesResult.incident_ids.length}</strong></span>
+            </div>
+            <p className="whitespace-pre-line leading-relaxed text-[#F5F7FA]">{hermesResult.answer}</p>
+            {hermesResult.incident_ids.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {hermesResult.incident_ids.map((iid) => (
+                  <button
+                    key={iid}
+                    type="button"
+                    onClick={() => onOpenAlert(iid)}
+                    className="bg-[#1E1C07] px-2 py-0.5 font-mono text-[11px] font-bold text-[#FCEE0A] hover:underline"
+                  >
+                    {iid}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </GlassCard>
     </div>
   );
