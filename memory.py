@@ -326,6 +326,57 @@ def _stringify_metadata(metadata: Dict[str, Any]) -> Dict[str, str]:
     return out
 
 
+class _HindsightCloudProxy:
+    """Lazy, event-loop-safe proxy for Hindsight Cloud SDK operations.
+
+    Avoids instantiating a persistent `Hindsight` client (and its bound `aiohttp` loop)
+    inside `__init__`, preventing Python 3.13 loop-deprecation warnings and unclosed
+    session errors during threadpool / pytest teardown.
+    """
+
+    def __init__(self, memory_ref: "ThreatMindMemory") -> None:
+        self._mem = memory_ref
+
+    def _op(self, async_name: str, sync_name: str, **kwargs: Any) -> Any:
+        return self._mem.run_cloud_op(async_name, sync_name, **kwargs)
+
+    def retain(self, **kwargs: Any) -> Any:
+        return self._op("aretain", "retain", **kwargs)
+
+    def recall(self, **kwargs: Any) -> Any:
+        return self._op("arecall", "recall", **kwargs)
+
+    def reflect(self, **kwargs: Any) -> Any:
+        return self._op("areflect", "reflect", **kwargs)
+
+    def set_mission(self, **kwargs: Any) -> Any:
+        return self._op("aset_mission", "set_mission", **kwargs)
+
+    def create_directive(self, **kwargs: Any) -> Any:
+        return self._op("acreate_directive", "create_directive", **kwargs)
+
+    def create_mental_model(self, **kwargs: Any) -> Any:
+        return self._op("acreate_mental_model", "create_mental_model", **kwargs)
+
+    def list_mental_models(self, **kwargs: Any) -> Any:
+        return self._op("alist_mental_models", "list_mental_models", **kwargs)
+
+    def refresh_mental_model(self, **kwargs: Any) -> Any:
+        return self._op("arefresh_mental_model", "refresh_mental_model", **kwargs)
+
+    def create_knowledge_bank(self, **kwargs: Any) -> Any:
+        return self._op("acreate_knowledge_bank", "create_knowledge_bank", **kwargs)
+
+    def ingest_knowledge_texts(self, **kwargs: Any) -> Any:
+        return self._op("aingest_knowledge_texts", "ingest_knowledge_texts", **kwargs)
+
+    def search_knowledge_bank(self, **kwargs: Any) -> Any:
+        return self._op("asearch_knowledge_bank", "search_knowledge_bank", **kwargs)
+
+    def close(self) -> None:
+        return None
+
+
 class ThreatMindMemory:
     """Structured Hindsight persistent memory engine with provenance & explainable recall."""
 
@@ -373,15 +424,7 @@ class ThreatMindMemory:
         }
 
         if Hindsight is not None and self.api_key and "your_" not in self.api_key.lower() and not self.api_key.endswith("_here"):
-            try:
-                self._client = Hindsight(base_url=self.base_url, api_key=self.api_key, timeout=30.0, max_attempts=1)
-            except TypeError:
-                try:
-                    self._client = Hindsight(base_url=self.base_url, api_key=self.api_key)
-                except Exception as exc:  # pragma: no cover
-                    self.last_error = f"Hindsight client init failed: {exc}"
-            except Exception as exc:  # pragma: no cover
-                self.last_error = f"Hindsight client init failed: {exc}"
+            self._client = _HindsightCloudProxy(self)
 
     @property
     def client(self) -> Any:
@@ -501,6 +544,52 @@ class ThreatMindMemory:
             return
         self._set_state(cache_key, raw)
 
+    def run_cloud_op(self, async_method: str, sync_method: str, **kwargs: Any) -> Any:
+        """Execute a Hindsight SDK operation safely across threads and event loops.
+
+        The `hindsight_client` sync wrapper binds a cached `aiohttp.ClientSession` to its
+        initial event loop, which raises `Timeout context manager should be used inside a task`
+        under Python 3.13 / Starlette worker threads or after `asyncio.run()`. For real
+        `Hindsight` instances we run each operation on an isolated async client + `aclose()`;
+        for injected mock/test clients we call the sync method directly.
+        """
+        if self._client is None:
+            raise RuntimeError("Hindsight client is not configured.")
+        if (
+            Hindsight is not None
+            and isinstance(self._client, (Hindsight, _HindsightCloudProxy))
+            and self.api_key
+            and hasattr(Hindsight, async_method)
+        ):
+            async def _exec() -> Any:
+                client = Hindsight(
+                    base_url=self.base_url,
+                    api_key=self.api_key,
+                    timeout=45.0,
+                    max_attempts=1,
+                )
+                try:
+                    return await getattr(client, async_method)(**kwargs)
+                finally:
+                    if hasattr(client, "aclose"):
+                        try:
+                            await client.aclose()
+                        except Exception:
+                            pass
+
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                return asyncio.run(_exec())
+
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                return pool.submit(asyncio.run, _exec()).result()
+
+        fn = getattr(self._client, sync_method)
+        return fn(**kwargs)
+
     def configure_bank(self) -> Dict[str, bool]:
         """Configure bank mission and clinical advisory directive on Hindsight Cloud (idempotent)."""
         result = {"mission_set": False, "directive_set": False}
@@ -509,14 +598,16 @@ class ThreatMindMemory:
 
         if hasattr(self._client, "set_mission"):
             try:
-                self._client.set_mission(bank_id=self.bank_id, mission=BANK_MISSION)
+                self.run_cloud_op("aset_mission", "set_mission", bank_id=self.bank_id, mission=BANK_MISSION)
                 result["mission_set"] = True
             except Exception:
                 pass
 
         if hasattr(self._client, "create_directive"):
             try:
-                self._client.create_directive(
+                self.run_cloud_op(
+                    "acreate_directive",
+                    "create_directive",
                     bank_id=self.bank_id,
                     name=BANK_DIRECTIVE_NAME,
                     content=BANK_DIRECTIVE_CONTENT,
@@ -676,7 +767,9 @@ class ThreatMindMemory:
                 self.configure_bank()
                 cloud_meta = _stringify_metadata(metadata)
                 try:
-                    response = self._client.retain(
+                    response = self.run_cloud_op(
+                        "aretain",
+                        "retain",
                         bank_id=self.bank_id,
                         content=content,
                         context=context,
@@ -696,7 +789,9 @@ class ThreatMindMemory:
                         self.last_error = "Hindsight retain returned success=False; saved locally."
                 except TypeError:
                     try:
-                        response = self._client.retain(
+                        response = self.run_cloud_op(
+                            "aretain",
+                            "retain",
                             bank_id=self.bank_id,
                             content=content,
                             context=context,
@@ -715,7 +810,9 @@ class ThreatMindMemory:
                             self.last_error = "Hindsight retain returned success=False; saved locally."
                     except TypeError:
                         try:
-                            response = self._client.retain(bank_id=self.bank_id, content=content, metadata=cloud_meta)
+                            response = self.run_cloud_op(
+                                "aretain", "retain", bank_id=self.bank_id, content=content, metadata=cloud_meta
+                            )
                             if getattr(response, "success", False) is True:
                                 backend = "hindsight_cloud"
                                 self._cloud_verified = True
@@ -943,7 +1040,7 @@ class ThreatMindMemory:
                     if tags:
                         kwargs["tags"] = tags
                         kwargs["tags_match"] = "any_strict"
-                    response = self._client.recall(**kwargs)
+                    response = self.run_cloud_op("arecall", "recall", **kwargs)
                 except TypeError:
                     tag_filter_mode = "cloud_tags" if tag_set else "unfiltered"
                     try:
@@ -957,11 +1054,13 @@ class ThreatMindMemory:
                         }
                         if tags:
                             fallback_kwargs["tags"] = tags
-                        response = self._client.recall(**fallback_kwargs)
+                        response = self.run_cloud_op("arecall", "recall", **fallback_kwargs)
                     except TypeError:
                         tag_filter_mode = "local_postfilter" if tag_set else "unfiltered"
                         try:
-                            response = self._client.recall(
+                            response = self.run_cloud_op(
+                                "arecall",
+                                "recall",
                                 bank_id=self.bank_id,
                                 query=query,
                                 budget=budget,
@@ -970,7 +1069,7 @@ class ThreatMindMemory:
                                 include_source_facts=True,
                             )
                         except TypeError:
-                            response = self._client.recall(bank_id=self.bank_id, query=query)
+                            response = self.run_cloud_op("arecall", "recall", bank_id=self.bank_id, query=query)
 
                 self._cloud_verified = True
                 self.last_error = ""
@@ -1490,6 +1589,22 @@ class ThreatMindMemory:
             tokens = _expand_tokens(str(record.content))
             union = max(len(query_tokens | tokens), 1)
             score = len(query_tokens & tokens) / union
+            if alert is None and query_tokens:
+                # For free-text analyst queries (where query is much shorter than structured incident text),
+                # blend query-token coverage and exact entity mentions so account/domain lookups match cleanly.
+                q_low = query.lower()
+                coverage = len(query_tokens & tokens) / max(len(query_tokens), 1)
+                score = max(score, coverage * 0.55)
+                for meta_key, boost in (
+                    ("alert_id", 0.50),
+                    ("account_id", 0.40),
+                    ("external_domain", 0.35),
+                    ("app_id", 0.25),
+                    ("department", 0.18),
+                ):
+                    val = str(meta.get(meta_key) or "").strip().lower()
+                    if val and len(val) >= 3 and val in q_low:
+                        score += boost
             if alert is not None:
                 entity_pairs = (
                     ("account", "account_id", 0.45),
@@ -1585,7 +1700,7 @@ class ThreatMindMemory:
                 self._stats["reflect_calls"] += 1
             self.configure_bank()
             try:
-                if Hindsight is not None and isinstance(self._client, Hindsight) and self.api_key:
+                if Hindsight is not None and isinstance(self._client, (Hindsight, _HindsightCloudProxy)) and self.api_key:
                     async def _run_reflect() -> Any:
                         client = Hindsight(
                             base_url=self.base_url,
@@ -1687,6 +1802,270 @@ class ThreatMindMemory:
             "Hindsight Cloud reflection is unavailable in offline/fallback mode. "
             "Inspect retained incidents directly in the local retention log."
         ), "unavailable"
+
+    def ensure_soc_mental_models(self, *, refresh: bool = False) -> Dict[str, Any]:
+        """Create (or optionally refresh) persistent Hindsight Mental Models on the SOC bank.
+
+        Mental Models synthesize continuously updated institutional understanding across
+        retained incidents without altering advisory-only human review boundaries.
+        """
+        specs = [
+            (
+                "soc_threat_patterns",
+                "Active Multi-Surface Healthcare Threat Patterns",
+                "Summarize recurring confirmed healthcare security threats across clinical AI chatbots, "
+                "EHR databases, IAM, and outbound APIs, including repeated prompt injection patterns, "
+                "unauthorized PHI egress domains, and multi-step escalation chains.",
+                ["CONFIRMED_THREAT"],
+            ),
+            (
+                "soc_verified_routines",
+                "Analyst-Verified Routine Hospital Clinical Workflows",
+                "Summarize analyst-verified legitimate hospital clinical routines (false positives) "
+                "such as scheduled radiology PACS archives, ER shift handovers, and routine departmental "
+                "workflows, highlighting exact baseline destinations and hours so deviations stand out.",
+                ["FALSE_POSITIVE"],
+            ),
+            (
+                "soc_actor_risk_profiles",
+                "Recurring Account, Application & Domain Relationships",
+                "Map recurring hospital accounts, third-party applications, departments, and external "
+                "domains appearing across retained SOC incidents, separating confirmed threats from "
+                "verified routine operations for human analyst triage.",
+                None,
+            ),
+        ]
+        out: Dict[str, Any] = {
+            "bank_id": self.bank_id,
+            "backend": "unavailable",
+            "models": [],
+            "errors": [],
+        }
+        if self._client is None or not hasattr(self._client, "create_mental_model"):
+            return out
+
+        self.configure_bank()
+        out["backend"] = "hindsight_cloud"
+        existing_ids: Set[str] = set()
+        if hasattr(self._client, "list_mental_models"):
+            try:
+                listed = self.run_cloud_op("alist_mental_models", "list_mental_models", bank_id=self.bank_id)
+                raw_items = getattr(listed, "items", None) or getattr(listed, "mental_models", None) or (
+                    listed if isinstance(listed, list) else []
+                )
+                for item in raw_items or []:
+                    mid = getattr(item, "id", None) or (item.get("id") if isinstance(item, dict) else None)
+                    if mid:
+                        existing_ids.add(str(mid))
+            except Exception:
+                pass
+
+        for model_id, name, source_query, tags in specs:
+            status = "existing"
+            try:
+                if model_id not in existing_ids:
+                    kwargs: Dict[str, Any] = {
+                        "bank_id": self.bank_id,
+                        "id": model_id,
+                        "name": name,
+                        "source_query": source_query,
+                        "max_tokens": 1200,
+                    }
+                    if tags:
+                        kwargs["tags"] = tags
+                    try:
+                        self.run_cloud_op("acreate_mental_model", "create_mental_model", **kwargs)
+                    except TypeError:
+                        self.run_cloud_op(
+                            "acreate_mental_model",
+                            "create_mental_model",
+                            bank_id=self.bank_id,
+                            name=name,
+                            source_query=source_query,
+                            id=model_id,
+                        )
+                    status = "created"
+                elif refresh and hasattr(self._client, "refresh_mental_model"):
+                    try:
+                        self.run_cloud_op(
+                            "arefresh_mental_model",
+                            "refresh_mental_model",
+                            bank_id=self.bank_id,
+                            mental_model_id=model_id,
+                            mode="full",
+                        )
+                    except TypeError:
+                        self.run_cloud_op(
+                            "arefresh_mental_model",
+                            "refresh_mental_model",
+                            bank_id=self.bank_id,
+                            mental_model_id=model_id,
+                        )
+                    status = "refreshed"
+                out["models"].append({"id": model_id, "name": name, "status": status})
+            except Exception as exc:
+                msg = str(exc)
+                if "already exists" in msg.lower() or "409" in msg:
+                    out["models"].append({"id": model_id, "name": name, "status": "existing"})
+                else:
+                    out["errors"].append(f"{model_id}: {type(exc).__name__}: {msg[:160]}")
+        return out
+
+    def list_soc_mental_models(self) -> Dict[str, Any]:
+        """List existing Hindsight Mental Models for the active SOC bank."""
+        if self._client is None or not hasattr(self._client, "list_mental_models"):
+            return {"bank_id": self.bank_id, "backend": "unavailable", "models": []}
+        try:
+            listed = self.run_cloud_op("alist_mental_models", "list_mental_models", bank_id=self.bank_id)
+            raw_items = getattr(listed, "items", None) or getattr(listed, "mental_models", None) or (
+                listed if isinstance(listed, list) else []
+            )
+            models = []
+            for item in raw_items or []:
+                if isinstance(item, dict):
+                    models.append({
+                        "id": item.get("id", ""),
+                        "name": item.get("name", ""),
+                        "content": str(item.get("content") or "")[:1200],
+                        "source_query": item.get("source_query", ""),
+                        "updated_at": str(item.get("updated_at") or ""),
+                    })
+                else:
+                    models.append({
+                        "id": str(getattr(item, "id", "") or ""),
+                        "name": str(getattr(item, "name", "") or ""),
+                        "content": str(getattr(item, "content", "") or "")[:1200],
+                        "source_query": str(getattr(item, "source_query", "") or ""),
+                        "updated_at": str(getattr(item, "updated_at", "") or ""),
+                    })
+            return {"bank_id": self.bank_id, "backend": "hindsight_cloud", "models": models}
+        except Exception as exc:
+            return {"bank_id": self.bank_id, "backend": "error", "models": [], "error": str(exc)[:200]}
+
+    def sync_hospital_knowledge_bank(
+        self,
+        documents: List[Dict[str, Any]],
+        *,
+        knowledge_bank_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Ingest strictly non-PHI approved hospital documents into a dedicated Hindsight Knowledge Bank.
+
+        Maintains complete separation from the shared SOC bank (`self.bank_id`) and patient data.
+        """
+        kb_id = (
+            knowledge_bank_id
+            or os.getenv("HINDSIGHT_KNOWLEDGE_BANK_ID", "threatmind-hospital-knowledge")
+        ).strip()
+        if kb_id == self.bank_id:
+            raise ValueError("Hospital knowledge bank must be separate from the SOC memory bank.")
+        if self._client is None or not hasattr(self._client, "create_knowledge_bank"):
+            return {
+                "knowledge_bank_id": kb_id,
+                "backend": "unavailable",
+                "ingested_count": 0,
+            }
+
+        try:
+            self.run_cloud_op("acreate_knowledge_bank", "create_knowledge_bank", bank_id=kb_id)
+        except Exception:
+            pass
+
+        items: List[Dict[str, Any]] = []
+        for doc in documents or []:
+            doc_id = str(doc.get("doc_id") or "").strip()
+            if not doc_id.startswith("DOC-"):
+                continue
+            title = str(doc.get("title") or doc_id).strip()
+            dept = str(doc.get("department") or "Hospital").strip()
+            category = str(doc.get("category") or "guideline").strip()
+            version = str(doc.get("version") or "v1.0").strip()
+            review_date = str(doc.get("review_date") or "").strip()
+            owner = str(doc.get("owner") or dept).strip()
+            summary = str(doc.get("summary") or doc.get("content") or "").strip()
+            content_text = (
+                f"Approved Hospital Document {doc_id} ({version}) — {title}.\n"
+                f"Department: {dept} | Category: {category} | Owner: {owner} | Review Date: {review_date}.\n"
+                f"Guidance: {summary}"
+            )
+            items.append(
+                {
+                    "document_id": doc_id,
+                    "text": content_text,
+                    "filename": f"{doc_id}.md",
+                    "tags": [dept, category, doc_id, "APPROVED_HOSPITAL_DOC"],
+                }
+            )
+        if not items:
+            return {"knowledge_bank_id": kb_id, "backend": "hindsight_cloud", "ingested_count": 0}
+
+        try:
+            self.run_cloud_op(
+                "aingest_knowledge_texts",
+                "ingest_knowledge_texts",
+                bank_id=kb_id,
+                items=items,
+                ingest_async=False,
+            )
+            return {
+                "knowledge_bank_id": kb_id,
+                "backend": "hindsight_cloud",
+                "ingested_count": len(items),
+                "document_ids": [it["document_id"] for it in items],
+            }
+        except Exception as exc:
+            return {
+                "knowledge_bank_id": kb_id,
+                "backend": "error",
+                "ingested_count": 0,
+                "error": f"{type(exc).__name__}: {str(exc)[:220]}",
+            }
+
+    def search_hospital_knowledge_bank(
+        self,
+        query: str,
+        *,
+        budget: str = "mid",
+        max_tokens: int = 1024,
+        tags: Optional[List[str]] = None,
+        knowledge_bank_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Semantically search the Hindsight Hospital Knowledge Bank (caller MUST enforce RBAC)."""
+        kb_id = (
+            knowledge_bank_id
+            or os.getenv("HINDSIGHT_KNOWLEDGE_BANK_ID", "threatmind-hospital-knowledge")
+        ).strip()
+        if self._client is None or not hasattr(self._client, "search_knowledge_bank") or not query.strip():
+            return []
+        try:
+            kwargs: Dict[str, Any] = {
+                "bank_id": kb_id,
+                "query": query.strip()[:300],
+                "budget": budget if budget in {"low", "mid", "high"} else "mid",
+                "max_tokens": max(256, min(int(max_tokens or 1024), 4096)),
+            }
+            if tags:
+                kwargs["tags"] = tags
+            resp = self.run_cloud_op("asearch_knowledge_bank", "search_knowledge_bank", **kwargs)
+            raw = getattr(resp, "results", None) or getattr(resp, "items", None) or (
+                resp.get("results") if isinstance(resp, dict) else []
+            )
+            hits: List[Dict[str, Any]] = []
+            for item in (raw or [])[:5]:
+                txt = getattr(item, "text", None) or getattr(item, "content", None) or (
+                    item.get("text") or item.get("content") if isinstance(item, dict) else ""
+                )
+                doc_id = getattr(item, "document_id", None) or (
+                    item.get("document_id") if isinstance(item, dict) else ""
+                )
+                if not doc_id and txt:
+                    m = re.search(r"\bDOC-[A-Z0-9-]+\b", str(txt))
+                    if m:
+                        doc_id = m.group(0)
+                if txt:
+                    hits.append({"doc_id": str(doc_id or ""), "text": str(txt)[:360]})
+            return hits
+        except Exception:
+            return []
 
     def reset_bank(self, rotate_bank_id: bool = True) -> str:
         if rotate_bank_id:

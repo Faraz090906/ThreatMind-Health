@@ -465,7 +465,8 @@ class ThreatMindService:
                 warnings.append(f"Behavioural comparison failed ({type(exc).__name__}): {exc}")
                 workflow_comparisons = []
 
-        if include_reflection and getattr(self.memory, "client", None) is not None:
+        should_reflect = bool(include_reflection or (memory_is_live and recalled_memories))
+        if should_reflect and getattr(self.memory, "client", None) is not None:
             try:
                 reflection_info = self.memory.reflect_with_provenance(use_cache=True)
                 if reflection_info.get("is_cloud_reflection"):

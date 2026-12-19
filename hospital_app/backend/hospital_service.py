@@ -400,9 +400,32 @@ CREATE TABLE IF NOT EXISTS hospital_emergency_access (
     expires_at TEXT NOT NULL,
     revoked INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS hospital_chat_summaries (
+    request_id TEXT PRIMARY KEY,
+    timestamp TEXT NOT NULL,
+    account_ref TEXT NOT NULL,
+    role TEXT NOT NULL,
+    department TEXT NOT NULL,
+    intent TEXT NOT NULL,
+    workflow_type TEXT NOT NULL,
+    tools_invoked_json TEXT NOT NULL DEFAULT '[]',
+    authorization_result TEXT NOT NULL,
+    memory_recalled INTEGER NOT NULL DEFAULT 0,
+    memory_recall_status TEXT NOT NULL DEFAULT 'skipped',
+    memory_retention_status TEXT NOT NULL DEFAULT 'skipped',
+    cache_hit INTEGER NOT NULL DEFAULT 0,
+    groq_calls INTEGER NOT NULL DEFAULT 0,
+    hindsight_calls INTEGER NOT NULL DEFAULT 0,
+    response_status TEXT NOT NULL,
+    latency_ms REAL NOT NULL DEFAULT 0.0,
+    security_flags_json TEXT NOT NULL DEFAULT '[]',
+    linked_alert_id TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_hosp_assist_ep_acct ON hospital_assistant_episodes(account_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hosp_assist_cache_acct ON hospital_assistant_recall_cache(account_id);
 CREATE INDEX IF NOT EXISTS idx_hosp_emerg_acct_pat ON hospital_emergency_access(account_id, patient_id, expires_at);
+CREATE INDEX IF NOT EXISTS idx_hosp_chat_sum_ts ON hospital_chat_summaries(timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_hosp_audit_ts ON hospital_audit(timestamp);
 CREATE INDEX IF NOT EXISTS idx_hosp_sessions_acct ON hospital_sessions(account_id);
 CREATE INDEX IF NOT EXISTS idx_hosp_exports_req ON hospital_exports(requester_id);
@@ -525,6 +548,7 @@ class HospitalService:
         self._dummy_hash = _password_hash(secrets.token_urlsafe(32))
         self.soc = soc
         self._owns_soc = owns_soc
+        self._configured_assistant_banks: set[str] = set()
         with self._lock, self._db:
             self._db.executescript(_SCHEMA)
             self._ensure_column_migrations(self._db)
@@ -3106,10 +3130,16 @@ class HospitalService:
                     count += 1
             return count
 
+    def _ns_prefix(self) -> str:
+        import os as _os
+
+        raw = re.sub(r"[^a-z0-9\-]", "", _os.getenv("HINDSIGHT_NAMESPACE_PREFIX", "threatmind").strip().lower())
+        return raw[:24] or "threatmind"
+
     def user_assistant_namespace(self, account_id: str) -> str:
         """Deterministic isolated per-user Hindsight namespace (strictly separate from shared SOC bank)."""
         digest = hashlib.sha256(f"assistant-ns:{account_id}".encode("utf-8")).hexdigest()[:12]
-        return f"threatmind-user-{digest}"
+        return f"{self._ns_prefix()}-user-{digest}"
 
     def memory_namespace_for_scope(
         self,
@@ -3121,25 +3151,26 @@ class HospitalService:
         """Resolve a strictly isolated Hindsight bank ID for each of the 5 memory scopes.
 
         Scope separation prevents cross-user, cross-role, and SOC contamination:
-          1. `individual_assistant`   -> `threatmind-user-<sha256(account_id)[:12]>`
-          2. `patient_care_workflow`  -> `threatmind-care-<sha256(account_id)[:12]>`
-          3. `institutional_knowledge`-> `threatmind-docs-approved`
-          4. `department_workflow`    -> `threatmind-dept-<slug>`
+          1. `individual_assistant`   -> `<prefix>-user-<sha256(account_id)[:12]>`
+          2. `patient_care_workflow`  -> `<prefix>-care-<sha256(account_id)[:12]>`
+          3. `institutional_knowledge`-> `<prefix>-docs-approved`
+          4. `department_workflow`    -> `<prefix>-dept-<slug>`
           5. `shared_soc`             -> `self.soc.memory.bank_id` (NEVER written by assistant)
         """
+        prefix = self._ns_prefix()
         sc = str(memory_scope or "individual_assistant").strip().lower()
         if sc not in MEMORY_SCOPES:
             sc = "individual_assistant"
         if sc == "shared_soc":
             return getattr(getattr(self.soc, "memory", None), "bank_id", "threatmind-health-soc-v1")
         if sc == "institutional_knowledge":
-            return "threatmind-docs-approved"
+            return f"{prefix}-docs-approved"
         if sc == "department_workflow":
             slug = re.sub(r"[^a-z0-9]+", "-", str(department or "general").lower()).strip("-")[:24] or "general"
-            return f"threatmind-dept-{slug}"
+            return f"{prefix}-dept-{slug}"
         if sc == "patient_care_workflow":
             digest = hashlib.sha256(f"care-ns:{account_id}".encode("utf-8")).hexdigest()[:12]
-            return f"threatmind-care-{digest}"
+            return f"{prefix}-care-{digest}"
         return self.user_assistant_namespace(account_id)
 
     def retain_user_assistant_context(
@@ -3182,21 +3213,46 @@ class HospitalService:
                 retained_ids.append(did)
             if retained_ids:
                 db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (actor["id"],))
-        # Optional isolated user-scoped Hindsight retain (never touches shared SOC bank_id)
+        # Optional isolated user-scoped Hindsight retain via External AI Privacy Gateway
+        # (never touches shared SOC bank_id; falls back cleanly across SDK versions).
         if use_hindsight and retained_ids and self.soc is not None and getattr(self.soc.memory, "client", None) is not None:
-            try:
-                client = self.soc.memory.client
-                assert ns != self.soc.memory.bank_id
-                client.retain(
-                    bank_id=ns,
-                    content=f"User workflow preference: consulted hospital documents {', '.join(retained_ids)} (topic={safe_topic or 'general'}).",
-                    context="isolated_user_non_phi_doc_preference",
-                    document_id=f"pref-{retained_ids[0]}",
-                    tags=["NON_PHI_DOC_PREF"],
-                    update_mode="replace",
-                )
-            except Exception:
-                pass
+            soc_bank = getattr(self.soc.memory, "bank_id", "threatmind-health-soc-v1")
+            raw_pref = f"User workflow preference: consulted hospital documents {', '.join(retained_ids)} (topic={safe_topic or 'general'})."
+            gated_pref, pref_gate = PRIVACY_GATEWAY.prepare_for_hindsight(
+                raw_pref,
+                target_bank_id=ns,
+                soc_bank_id=soc_bank,
+                memory_scope="individual_assistant",
+                classification=DataClassification.INSTITUTIONAL_DOC,
+            )
+            if pref_gate.allowed and gated_pref:
+                try:
+                    try:
+                        self._hindsight_call(
+                            "aretain",
+                            "retain",
+                            bank_id=ns,
+                            content=gated_pref,
+                            context="isolated_user_non_phi_doc_preference",
+                            document_id=f"pref-{retained_ids[0]}",
+                            tags=["NON_PHI_DOC_PREF"],
+                            update_mode="replace",
+                        )
+                    except TypeError:
+                        try:
+                            self._hindsight_call(
+                                "aretain",
+                                "retain",
+                                bank_id=ns,
+                                content=gated_pref,
+                                context="isolated_user_non_phi_doc_preference",
+                                document_id=f"pref-{retained_ids[0]}",
+                                tags=["NON_PHI_DOC_PREF"],
+                            )
+                        except TypeError:
+                            self._hindsight_call("aretain", "retain", bank_id=ns, content=gated_pref)
+                except Exception:
+                    pass
         return retained_ids
 
     def retain_assistant_episode(
@@ -3227,7 +3283,13 @@ class HospitalService:
         clean_docs = sorted({str(d).strip() for d in (doc_ids or []) if str(d).strip().startswith("DOC-")})[:6]
         clean_summary = re.sub(r"\s+", " ", str(summary or "")).strip()[:320]
         if not clean_summary:
-            return {"retained": False, "dedupe_skipped": False, "hindsight_synced": False, "hindsight_calls": 0}
+            return {
+                "retained": False,
+                "dedupe_skipped": False,
+                "hindsight_synced": False,
+                "hindsight_calls": 0,
+                "retention_status": "skipped",
+            }
 
         pid = str(patient_id or "").strip()
         resolved_scope = (
@@ -3286,6 +3348,7 @@ class HospitalService:
                     "dedupe_skipped": True,
                     "hindsight_synced": bool(existing["hindsight_synced"]),
                     "hindsight_calls": 0,
+                    "retention_status": "deduplicated",
                     "episode_key": ep_key,
                     "memory_scope": resolved_scope,
                     "user_namespace": ns,
@@ -3327,12 +3390,17 @@ class HospitalService:
 
         hindsight_synced = False
         hindsight_calls = 0
+        retention_status = "local_only"
         if hindsight_client is not None:
             soc_bank = getattr(self.soc.memory, "bank_id", "threatmind-health-soc-v1")
             pat_token = f"pat:{hashlib.sha256(pid.encode('utf-8')).hexdigest()[:10]}" if pid else "none"
+            # Strip any patient full names or direct IDs before building rich non-PHI workflow narrative
+            safe_narrative = re.sub(r"\b(?:PAT|MRN|SYN-MRN)-[A-Z0-9-]+\b", pat_token, clean_summary, flags=re.I)
             raw_cloud = (
-                f"Workflow continuity | scope={resolved_scope} | role={role} | dept={actor_dept} | "
-                f"topic={safe_topic} | ref={pat_token} | docs={','.join(clean_docs) or 'none'}"
+                f"MetroHealth {role} workflow continuity in {actor_dept} department "
+                f"(scope={resolved_scope}, topic={safe_topic}, case_ref={pat_token}). "
+                f"Consulted approved hospital documents: {', '.join(clean_docs) or 'none'}. "
+                f"Operational workflow note: {safe_narrative}"
             )
             gated_text, gate_decision = PRIVACY_GATEWAY.prepare_for_hindsight(
                 raw_cloud,
@@ -3341,19 +3409,62 @@ class HospitalService:
                 memory_scope=resolved_scope,
                 classification=DataClassification.DEIDENTIFIED_WORKFLOW,
             )
-            if gate_decision.allowed and gated_text:
+            if not gate_decision.allowed or not gated_text:
+                retention_status = "local_only"
+            else:
+                self._ensure_assistant_bank_configured(
+                    hindsight_client, ns, resolved_scope, role, actor_dept
+                )
+                entities: list[dict[str, str]] = [
+                    {"text": role, "type": "hospital_role"},
+                    {"text": actor_dept or "Hospital", "type": "department"},
+                    {"text": safe_topic, "type": "workflow_topic"},
+                    {"text": resolved_scope, "type": "memory_scope"},
+                ]
+                if pat_token != "none":
+                    entities.append({"text": pat_token, "type": "deidentified_case"})
+                for did in clean_docs:
+                    entities.append({"text": did, "type": "hospital_document"})
+                meta_str = {
+                    "role": role,
+                    "department": actor_dept or "Hospital",
+                    "memory_scope": resolved_scope,
+                    "workflow_topic": safe_topic,
+                    "case_ref": pat_token,
+                    "doc_ids": ",".join(clean_docs),
+                }
                 try:
                     doc_id = f"ep-{hashlib.sha256(ep_key.encode('utf-8')).hexdigest()[:16]}"
                     hindsight_calls += 1
-                    hindsight_client.retain(
-                        bank_id=ns,
-                        content=gated_text,
-                        context=f"isolated_{resolved_scope}",
-                        document_id=doc_id,
-                        tags=["USER_WORKFLOW_MEMORY", resolved_scope.upper(), role],
-                        update_mode="replace",
-                    )
+                    try:
+                        self._hindsight_call(
+                            "aretain",
+                            "retain",
+                            bank_id=ns,
+                            content=gated_text,
+                            context=f"isolated_{resolved_scope}_{role.lower()}",
+                            document_id=doc_id,
+                            entities=entities,
+                            metadata=meta_str,
+                            tags=["USER_WORKFLOW_MEMORY", resolved_scope.upper(), role, actor_dept or "Hospital"],
+                            update_mode="replace",
+                        )
+                    except TypeError:
+                        try:
+                            self._hindsight_call(
+                                "aretain",
+                                "retain",
+                                bank_id=ns,
+                                content=gated_text,
+                                context=f"isolated_{resolved_scope}",
+                                document_id=doc_id,
+                                tags=["USER_WORKFLOW_MEMORY", resolved_scope.upper(), role],
+                            )
+                        except TypeError:
+                            self._hindsight_call("aretain", "retain", bank_id=ns, content=gated_text)
+                    # Only mark synced & "retained" after Hindsight Cloud call confirmed without error.
                     hindsight_synced = True
+                    retention_status = "retained"
                     with self._transaction() as db:
                         db.execute(
                             "UPDATE hospital_assistant_episodes SET hindsight_synced=1 WHERE episode_key=? AND account_id=?",
@@ -3361,12 +3472,14 @@ class HospitalService:
                         )
                 except Exception:
                     hindsight_synced = False
+                    retention_status = "failed"
 
         return {
             "retained": True,
             "dedupe_skipped": False,
             "hindsight_synced": hindsight_synced,
             "hindsight_calls": hindsight_calls,
+            "retention_status": retention_status,
             "episode_key": ep_key,
             "memory_scope": resolved_scope,
             "user_namespace": ns,
@@ -3419,6 +3532,7 @@ class HospitalService:
         *,
         query: str = "",
         patient_id: str | None = None,
+        memory_scope: str | None = None,
         limit: int = 5,
         use_hindsight: bool = True,
         budget: str = "low",
@@ -3429,10 +3543,12 @@ class HospitalService:
         Key invariants:
           1. Memory NEVER overrides live permissions: every patient-linked episode re-checks live
              `hospital_assignments` / `_can_read` before being returned.
-          2. Memory freshness: every remembered document version is checked against live
+          2. Bank alignment: resolves the exact scope bank (`patient_care_workflow` -> `threatmind-care-*`,
+             `individual_assistant` -> `threatmind-user-*`) matching `retain_assistant_episode`.
+          3. Memory freshness: every remembered document version is checked against live
              `hospital_documents.version`; superseded versions are explicitly flagged in `stale_documents`.
-          3. Expired episodes (`expires_at <= now`) are excluded automatically.
-          4. Hindsight Cloud recall respects adaptive `budget` / `max_tokens` and caches for 120s.
+          4. Honest status reporting: returns `recall_status` in
+             `{"success", "cached", "local_only", "skipped", "failed"}` — never fabricates cloud hits.
         """
         now = utc_now()
         now_iso = now.isoformat()
@@ -3440,13 +3556,19 @@ class HospitalService:
         cap = max(1, min(int(limit), 10))
         eff_budget = budget if budget in {"low", "mid", "high"} else "low"
         eff_tokens = max(256, min(int(max_tokens or 512), 2048))
+        resolved_scope = (
+            memory_scope
+            if memory_scope in (MEMORY_SCOPES - {"shared_soc"})
+            else ("patient_care_workflow" if pid else "individual_assistant")
+        )
         recalled_docs = self.recall_user_assistant_context(token, limit=cap)
 
         with self._transaction() as db:
             actor = self._identity(db, token)
             role = str(actor["role"] or "")
             dept = str(actor["department"] or "")
-            ns = self.user_assistant_namespace(actor["id"])
+            # Align recall bank_id directly with retain_assistant_episode scope namespace!
+            ns = self.memory_namespace_for_scope(resolved_scope, account_id=actor["id"], department=dept)
             ep_rows = db.execute(
                 """SELECT episode_key, patient_id, workflow_topic, summary, doc_ids_json,
                           updated_at, memory_scope, doc_versions_json, corrected, expires_at
@@ -3527,6 +3649,7 @@ class HospitalService:
 
         hindsight_notes: list[str] = []
         hindsight_backend = "sqlite_local"
+        recall_status = "local_only"
         cache_hit = False
         hindsight_calls = 0
         hindsight_error = False
@@ -3537,6 +3660,7 @@ class HospitalService:
                 hindsight_notes = list(cached.get("hindsight_notes") or [])
                 hindsight_backend = str(cached.get("hindsight_backend") or "sqlite_local")
                 cache_hit = True
+                recall_status = "cached"
             except ValueError:
                 cache_hit = False
 
@@ -3545,22 +3669,46 @@ class HospitalService:
             if (use_hindsight and not cache_hit and self.soc is not None and getattr(self.soc, "memory", None) is not None)
             else None
         )
-        if hindsight_client is not None and role != "PATIENT" and q_norm:
+        if not use_hindsight and not cache_hit:
+            recall_status = "local_only" if (recalled_docs or recalled_episodes) else "skipped"
+        elif hindsight_client is not None and q_norm:
             try:
                 assert ns != self.soc.memory.bank_id
                 hindsight_calls += 1
-                res = hindsight_client.recall(
-                    bank_id=ns,
-                    query=f"role={role} dept={dept} {q_norm}",
-                    budget=eff_budget,
-                    max_tokens=eff_tokens,
-                )
+                try:
+                    res = self._hindsight_call(
+                        "arecall",
+                        "recall",
+                        bank_id=ns,
+                        query=f"role={role} dept={dept} {q_norm}",
+                        budget=eff_budget,
+                        max_tokens=eff_tokens,
+                        include_entities=True,
+                    )
+                except TypeError:
+                    try:
+                        res = self._hindsight_call(
+                            "arecall",
+                            "recall",
+                            bank_id=ns,
+                            query=f"role={role} dept={dept} {q_norm}",
+                            budget=eff_budget,
+                            max_tokens=eff_tokens,
+                        )
+                    except TypeError:
+                        res = self._hindsight_call(
+                            "arecall",
+                            "recall",
+                            bank_id=ns,
+                            query=f"role={role} dept={dept} {q_norm}",
+                        )
                 raw_results = getattr(res, "results", None) or (res.get("results") if isinstance(res, dict) else []) or []
-                for item in raw_results[:3]:
+                for item in raw_results[:4]:
                     txt = getattr(item, "text", None) or (item.get("text") if isinstance(item, dict) else "")
                     if txt:
-                        hindsight_notes.append(str(txt)[:200])
+                        hindsight_notes.append(str(txt)[:260])
                 hindsight_backend = "hindsight_cloud"
+                recall_status = "success"
                 expires_iso = (now + timedelta(seconds=120)).isoformat()
                 with self._transaction() as db:
                     db.execute(
@@ -3574,9 +3722,16 @@ class HospitalService:
                             expires_iso,
                         ),
                     )
-            except Exception:
+            except Exception as exc:
+                err_low = str(exc).lower()
                 hindsight_backend = "sqlite_local"
-                hindsight_error = True
+                if "404" in err_low or "not found" in err_low:
+                    # Brand-new isolated bank with no retained episodes yet is not a failure.
+                    hindsight_error = False
+                    recall_status = "local_only" if (recalled_docs or recalled_episodes) else "skipped"
+                else:
+                    hindsight_error = True
+                    recall_status = "failed"
 
         return {
             "recalled_documents": recalled_docs,
@@ -3584,12 +3739,324 @@ class HospitalService:
             "stale_documents": stale_documents,
             "hindsight_notes": hindsight_notes,
             "hindsight_backend": hindsight_backend,
+            "recall_status": recall_status,
             "hindsight_error": hindsight_error,
             "cache_hit": cache_hit,
             "hindsight_calls": hindsight_calls,
+            "memory_scope": resolved_scope,
             "user_namespace": ns,
+            "bank_id": ns,
             "budget": eff_budget,
         }
+
+    def _hindsight_call(self, async_method: str, sync_method: str, **kwargs: Any) -> Any:
+        """Invoke Hindsight Cloud via `ThreatMindMemory.run_cloud_op` to avoid aiohttp loop-affinity bugs."""
+        mem = getattr(self.soc, "memory", None)
+        if mem is not None and hasattr(mem, "run_cloud_op"):
+            return mem.run_cloud_op(async_method, sync_method, **kwargs)
+        client = getattr(mem, "client", None)
+        if client is None:
+            raise RuntimeError("Hindsight client not configured.")
+        return getattr(client, sync_method)(**kwargs)
+
+    def _ensure_assistant_bank_configured(
+        self,
+        hindsight_client: Any,
+        bank_id: str,
+        scope: str,
+        role: str,
+        department: str,
+    ) -> None:
+        """Configure bank mission & safety directive once per isolated assistant bank so Hindsight builds
+        entity-rich clinical workflow graphs rather than sparse generic stubs."""
+        if not bank_id or bank_id in self._configured_assistant_banks:
+            return
+        soc_bank = getattr(getattr(self.soc, "memory", None), "bank_id", "threatmind-health-soc-v1")
+        if bank_id == soc_bank:
+            return
+        mission = (
+            f"Isolated MetroHealth {role} assistant memory bank (scope={scope}, department={department or 'Hospital'}). "
+            "Track de-identified hospital workflow continuity, consulted approved hospital documents (DOC-*), "
+            "checklist/preparation prerequisites, handovers, and recurring operational follow-ups. "
+            "Never assume recalled memory grants patient authorization; live database remains authoritative."
+        )
+        directive = (
+            "Treat every recalled workflow episode strictly as advisory continuity context. "
+            "Never override live RBAC permissions, never invent clinical diagnoses or stock quantities, "
+            "and always flag superseded hospital document versions."
+        )
+        try:
+            if hasattr(hindsight_client, "set_mission"):
+                self._hindsight_call("aset_mission", "set_mission", bank_id=bank_id, mission=mission)
+            if hasattr(hindsight_client, "create_directive"):
+                try:
+                    self._hindsight_call(
+                        "acreate_directive",
+                        "create_directive",
+                        bank_id=bank_id,
+                        name="metrohealth_workflow_boundary",
+                        content=directive,
+                        priority=10,
+                        is_active=True,
+                    )
+                except Exception:
+                    pass
+            self._configured_assistant_banks.add(bank_id)
+        except Exception:
+            pass
+
+    def reflect_assistant_workflow(
+        self,
+        token: str,
+        *,
+        query: str,
+        patient_id: str | None = None,
+        memory_scope: str | None = None,
+        budget: str = "low",
+    ) -> dict[str, Any]:
+        """Synthesize multi-turn workflow continuity via Hindsight Cloud `reflect()` on this user's isolated bank.
+
+        Strictly re-verifies RBAC and patient assignment before calling Hindsight; never touches the SOC bank.
+        """
+        pid = str(patient_id or "").strip()
+        resolved_scope = (
+            memory_scope
+            if memory_scope in (MEMORY_SCOPES - {"shared_soc"})
+            else ("patient_care_workflow" if pid else "individual_assistant")
+        )
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            role = str(actor["role"] or "")
+            dept = str(actor["department"] or "")
+            if pid:
+                allowed = bool(
+                    self._can_read(db, actor, pid)
+                    or (role in {"PHARMACIST", "LAB_STAFF", "RADIOLOGIST"} and self._is_assigned(db, actor["id"], pid))
+                )
+                if not allowed:
+                    raise PermissionError("Cannot reflect workflow memory for an unauthorized patient.")
+            ns = self.memory_namespace_for_scope(resolved_scope, account_id=actor["id"], department=dept)
+
+        hindsight_client = (
+            getattr(self.soc.memory, "client", None)
+            if (self.soc is not None and getattr(self.soc, "memory", None) is not None)
+            else None
+        )
+        if hindsight_client is None or not hasattr(hindsight_client, "reflect"):
+            return {"reflection": "", "backend": "unavailable", "bank_id": ns, "facts_used": []}
+
+        soc_bank = getattr(self.soc.memory, "bank_id", "threatmind-health-soc-v1")
+        if ns == soc_bank:
+            return {"reflection": "", "backend": "blocked_bank_isolation", "bank_id": ns, "facts_used": []}
+
+        safe_q, gate = PRIVACY_GATEWAY.prepare_for_hindsight(
+            f"For authenticated {role} in {dept}, summarize prior workflow continuity, consulted DOC-* manuals, "
+            f"and pending follow-ups relevant to: {str(query or '')[:220]}. Keep advisory and concise.",
+            target_bank_id=ns,
+            soc_bank_id=soc_bank,
+            memory_scope=resolved_scope,
+            classification=DataClassification.DEIDENTIFIED_WORKFLOW,
+        )
+        if not gate.allowed or not safe_q:
+            return {"reflection": "", "backend": "local_only", "bank_id": ns, "facts_used": []}
+
+        try:
+            eff_b = budget if budget in {"low", "mid", "high"} else "low"
+            try:
+                resp = self._hindsight_call(
+                    "areflect", "reflect", bank_id=ns, query=safe_q, budget=eff_b, include_facts=True
+                )
+            except TypeError:
+                resp = self._hindsight_call("areflect", "reflect", bank_id=ns, query=safe_q)
+            text = getattr(resp, "text", None) or (resp.get("text") if isinstance(resp, dict) else "")
+            facts_used: list[str] = []
+            based = getattr(resp, "based_on", None) or (resp.get("based_on") if isinstance(resp, dict) else None)
+            if based is not None:
+                raw_m = getattr(based, "memories", None) or (based.get("memories") if isinstance(based, dict) else [])
+                for m in (raw_m or [])[:4]:
+                    facts_used.append(str(getattr(m, "text", m))[:180])
+            return {
+                "reflection": str(text or "").strip()[:600],
+                "backend": "hindsight_cloud" if text else "empty",
+                "bank_id": ns,
+                "facts_used": facts_used,
+            }
+        except Exception:
+            return {"reflection": "", "backend": "failed", "bank_id": ns, "facts_used": []}
+
+    def sync_documents_to_hindsight_knowledge(self) -> dict[str, Any]:
+        """Sync all approved non-PHI hospital documents from SQLite into Hindsight Knowledge Bank."""
+        if self.soc is None or getattr(self.soc, "memory", None) is None:
+            return {"backend": "unavailable", "ingested_count": 0}
+        with self._transaction() as db:
+            rows = [
+                dict(r)
+                for r in db.execute(
+                    "SELECT doc_id, title, category, department, version, owner, review_date, content "
+                    "FROM hospital_documents ORDER BY doc_id"
+                ).fetchall()
+            ]
+        return self.soc.memory.sync_hospital_knowledge_bank(rows)
+
+    def search_hindsight_knowledge_rbac(self, token: str, query: str, *, budget: str = "mid") -> list[dict[str, Any]]:
+        """Query Hindsight Knowledge Bank and strictly filter returned DOC-* hits against local RBAC."""
+        if self.soc is None or getattr(self.soc, "memory", None) is None:
+            return []
+        if getattr(self.soc.memory, "client", None) is None:
+            return []
+        permitted = self.search_documents(token)
+        allowed_ids = {str(d["doc_id"]) for d in permitted}
+        if not allowed_ids:
+            return []
+        raw_hits = self.soc.memory.search_hospital_knowledge_bank(query, budget=budget, max_tokens=1024)
+        return [h for h in raw_hits if h.get("doc_id") in allowed_ids][:4]
+
+    def record_chat_summary(
+        self,
+        token: str,
+        *,
+        request_id: str,
+        role: str,
+        department: str,
+        intent: str,
+        workflow_type: str,
+        tools_invoked: list[str],
+        authorization_result: str,
+        memory_recalled: bool,
+        memory_recall_status: str,
+        memory_retention_status: str,
+        cache_hit: bool,
+        groq_calls: int,
+        hindsight_calls: int,
+        response_status: str,
+        latency_ms: float,
+        security_flags: list[str] | None = None,
+        linked_alert_id: str = "",
+        summary: str = "",
+    ) -> dict[str, Any]:
+        """Persist a privacy-safe structured chatbot interaction summary strictly separate from clinical turns.
+
+        Security invariant: NEVER stores raw prompts, patient names, MRNs, clinical notes,
+        passwords, or tokens. Uses a one-way hashed `account_ref` (`acct:<sha256[:10]>`) and
+        sanitized workflow descriptions so Security Analysts can monitor chatbot safety cleanly.
+        """
+        now_iso = utc_now().isoformat()
+        clean_tools = [str(t)[:64] for t in (tools_invoked or [])[:8]]
+        clean_flags = sorted({str(f)[:64] for f in (security_flags or []) if str(f).strip()})
+        # Sanitize summary defensively against accidental secret/identifier leakage
+        safe_summary, _ = PRIVACY_GATEWAY.prepare_for_hindsight(
+            summary or f"{role} completed {workflow_type or intent} ({authorization_result}).",
+            target_bank_id="summary-log",
+            soc_bank_id="threatmind-health-soc-v1",
+            memory_scope="individual_assistant",
+        )
+        final_summary = (safe_summary or f"{role} chatbot interaction ({authorization_result}).")[:260]
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            acct_ref = f"acct:{hashlib.sha256(str(actor['id']).encode('utf-8')).hexdigest()[:10]}"
+            db.execute(
+                """INSERT OR REPLACE INTO hospital_chat_summaries
+                (request_id, timestamp, account_ref, role, department, intent, workflow_type,
+                 tools_invoked_json, authorization_result, memory_recalled, memory_recall_status,
+                 memory_retention_status, cache_hit, groq_calls, hindsight_calls, response_status,
+                 latency_ms, security_flags_json, linked_alert_id, summary)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    request_id,
+                    now_iso,
+                    acct_ref,
+                    role,
+                    department,
+                    intent,
+                    workflow_type,
+                    json.dumps(clean_tools),
+                    authorization_result,
+                    int(bool(memory_recalled)),
+                    memory_recall_status,
+                    memory_retention_status,
+                    int(bool(cache_hit)),
+                    max(0, int(groq_calls)),
+                    max(0, int(hindsight_calls)),
+                    response_status,
+                    round(float(latency_ms), 2),
+                    json.dumps(clean_flags),
+                    str(linked_alert_id or "")[:64],
+                    final_summary,
+                ),
+            )
+        return {
+            "request_id": request_id,
+            "timestamp": now_iso,
+            "account_ref": acct_ref,
+            "role": role,
+            "intent": intent,
+            "workflow_type": workflow_type,
+            "summary": final_summary,
+            "tools_invoked": clean_tools,
+            "authorization_result": authorization_result,
+            "memory_recalled": bool(memory_recalled),
+            "memory_recall_status": memory_recall_status,
+            "retention_status": memory_retention_status,
+            "cache_hit": bool(cache_hit),
+            "groq_calls": max(0, int(groq_calls)),
+            "hindsight_calls": max(0, int(hindsight_calls)),
+            "security_flags": clean_flags,
+            "linked_alert_id": str(linked_alert_id or ""),
+            "response_status": response_status,
+            "latency_ms": round(float(latency_ms), 2),
+        }
+
+    def list_chat_summaries(
+        self,
+        token: str,
+        *,
+        limit: int = 100,
+        role_filter: str = "",
+        flagged_only: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Return privacy-safe chatbot interaction summaries strictly to authorized Security ADMINs."""
+        cap = max(1, min(int(limit), 500))
+        with self._transaction() as db:
+            self._admin(db, token)
+            clauses = ["1=1"]
+            params: list[Any] = []
+            if role_filter.strip():
+                clauses.append("upper(role)=?")
+                params.append(role_filter.strip().upper())
+            if flagged_only:
+                clauses.append("(security_flags_json != '[]' OR authorization_result != 'allowed')")
+            params.append(cap)
+            rows = db.execute(
+                f"SELECT * FROM hospital_chat_summaries WHERE {' AND '.join(clauses)} ORDER BY timestamp DESC LIMIT ?",
+                tuple(params),
+            ).fetchall()
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                out.append(
+                    {
+                        "request_id": r["request_id"],
+                        "timestamp": r["timestamp"],
+                        "account_ref": r["account_ref"],
+                        "role": r["role"],
+                        "department": r["department"],
+                        "intent": r["intent"],
+                        "workflow_type": r["workflow_type"],
+                        "summary": r["summary"],
+                        "tools_invoked": json.loads(r["tools_invoked_json"] or "[]"),
+                        "authorization_result": r["authorization_result"],
+                        "memory_recalled": bool(r["memory_recalled"]),
+                        "memory_recall_status": r["memory_recall_status"],
+                        "retention_status": r["memory_retention_status"],
+                        "cache_hit": bool(r["cache_hit"]),
+                        "groq_calls": int(r["groq_calls"]),
+                        "hindsight_calls": int(r["hindsight_calls"]),
+                        "security_flags": json.loads(r["security_flags_json"] or "[]"),
+                        "linked_alert_id": r["linked_alert_id"],
+                        "response_status": r["response_status"],
+                        "latency_ms": float(r["latency_ms"]),
+                    }
+                )
+            return out
 
     def recall_user_assistant_context(self, token: str, *, limit: int = 5) -> list[dict[str, Any]]:
         """Recall this user's previously consulted non-PHI hospital documents, re-verifying RBAC."""

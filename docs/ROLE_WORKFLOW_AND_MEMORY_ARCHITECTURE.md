@@ -167,11 +167,11 @@ Request (`SURGEON` asking `"What should I prepare for my next surgery?"`):
 | Memory Continuity Rate | 0.0% | **100.0%** |
 | Unauthorized Disclosure Rate | 0.0% | **0.0%** |
 | Repeat-Query Staff Recall Cache Hit Rate | N/A | **100.0%** (10 / 10) |
-| Total Benchmark Latency (11 scenarios) | 70.88 ms | **65.01 ms** |
+| Total Benchmark Latency (11 scenarios) | 113.46 ms | **98.15 ms** |
 
-### Automated Test Suite Breakdown (`tests/test_hospital_workflow_memory_suite.py` + Existing Tests)
+### Automated Test Suite Breakdown (`tests/test_hospital_workflow_memory_suite.py` + `tests/test_portal_upgrades_and_summaries.py` + Existing Tests)
 
-**Verified result (`.\.venv\Scripts\python.exe -m pytest -q`):** **`199 passed, 0 failed`** (`114.03s`, deterministic/mocked integration suite).
+**Verified result (`.\.venv\Scripts\python.exe -m pytest -q`):** **`205 passed, 0 failed`** (deterministic/mocked integration suite).
 
 | Category | Test Cases | Coverage |
 | :--- | :---: | :--- |
@@ -182,8 +182,9 @@ Request (`SURGEON` asking `"What should I prepare for my next surgery?"`):
 | Provider Failures & Graceful Outage Fallback | 15 | Groq outages across all 11 roles, Hindsight retain/recall failures, empty reply, auth preserved during outage |
 | 4-Surface Cross-Surface Security Correlation | 18 | All 6 surface pairs, 5 future-leakage blocks, window bounds, 4-surface chain, IP/session linking, API auth |
 | Adaptive Recall Budget, SHA-256 Dedupe, Cache & Observability | 14 | 11 adaptive budget rules, TTL cache hit/invalidation, SHA-256 dedupe, non-PHI observability endpoint |
-| Existing Core SOC, ML, Enterprise Scale & Security Edge Tests | 46 | Full regression protection |
-| **Total Verified Passing Tests** | **199** | **0 failures** |
+| Role Portal Watermarks, Aligned Hindsight Status & Chat Summaries | 5 | 11-role SVG watermarks (both portals), aligned `threatmind-care-*` retain/recall, honest failed-retain status, `GET /api/hospital/soc/chat-summaries` RBAC & PHI stripping, 4-surface E2E triage/correlation |
+| Existing Core SOC, ML, Enterprise Scale & Security Edge Tests | 47 | Full regression protection |
+| **Total Verified Passing Tests** | **205** | **0 failures** |
 
 ---
 

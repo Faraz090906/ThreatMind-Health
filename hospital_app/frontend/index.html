@@ -49,13 +49,15 @@
           <option value="nurse.demo">Nurse</option>
           <option value="pharmacist.demo">Pharmacist</option>
           <option value="lab.demo">Lab Staff</option>
+          <option value="radiologist.demo">Radiologist</option>
+          <option value="receptionist.demo">Receptionist</option>
           <option value="inventory.demo">Inventory</option>
           <option value="hospital.admin">Hospital Admin</option>
           <option value="security.demo">Security Admin</option>
         </select>
         <input id="avatarFileInput" type="file" accept="image/*" class="hidden" />
-        <div id="tmStatus" class="status-pill offline">Monitor: Checking...</div>
-        <a href="http://127.0.0.1:8000" target="_blank" rel="noopener" class="soc-link">ThreatMind SOC ↗</a>
+        <div id="tmStatus" class="status-pill offline hidden">Monitor: Checking...</div>
+        <a id="socLink" href="http://127.0.0.1:8000" target="_blank" rel="noopener" class="soc-link hidden">ThreatMind SOC ↗</a>
         <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Sign Out</button>
       </div>
     </div>
@@ -84,7 +86,7 @@
             <span>Hospital Departments</span>
           </div>
           <div class="lstat">
-            <strong>9</strong>
+            <strong>11</strong>
             <span>Protected Staff Roles</span>
           </div>
           <div class="lstat">
@@ -183,6 +185,7 @@
       <!-- TAB 1: HOME -->
       <section id="tab-dashboard" class="panel active">
         <div class="hero-banner">
+          <div id="heroRoleWatermark" class="hero-role-watermark" aria-hidden="true"></div>
           <div class="hero-banner-text">
             <div>
               <span class="hero-role-pill" id="userRoleTag">ROLE</span>
@@ -190,7 +193,7 @@
             </div>
             <p id="userMeta"></p>
             <div class="btn-row" style="margin-top:18px;">
-              <button class="btn btn-white" data-jump="ehr">View Patient Records</button>
+              <button class="btn btn-white" id="heroEhrBtn" data-jump="ehr">View Patient Records</button>
               <button class="btn btn-glass" id="openChatFromHome">💬 Ask AI Assistant</button>
               <button class="btn btn-glass" id="uploadPhotoBtn" type="button">📷 Upload Photo</button>
               <button class="btn btn-glass hidden" id="removePhotoBtn" type="button">Remove Photo</button>
@@ -212,10 +215,10 @@
         </div>
 
         <div class="stat-row">
-          <div class="card stat-card">
+          <div class="card stat-card" id="statPatientsCard">
             <div class="stat-icon blue">👥</div>
             <div>
-              <div class="stat-label">Accessible Patients</div>
+              <div class="stat-label" id="statPatientsLabel">Accessible Patients</div>
               <div class="stat-value" id="statPatients">—</div>
               <div class="stat-note">Based on your role &amp; assignments</div>
             </div>
@@ -228,7 +231,7 @@
               <div class="stat-note">Hospital &amp; security notices</div>
             </div>
           </div>
-          <div class="card stat-card">
+          <div class="card stat-card hidden" id="statSecurityCard">
             <div class="stat-icon green">🛡️</div>
             <div>
               <div class="stat-label">Security Monitoring</div>
@@ -308,11 +311,11 @@
           <button id="loadOpsBtn" class="btn btn-primary">Refresh</button>
         </div>
         <div class="grid-2">
-          <div class="card">
+          <div class="card" id="guidelinesCard">
             <h3>Clinical Guidelines</h3>
             <div id="guidelinesList" class="ops-list muted">Loading guidelines...</div>
           </div>
-          <div class="card">
+          <div class="card" id="inventoryCard">
             <h3>Medical Supplies &amp; Inventory</h3>
             <div id="inventoryList" class="ops-list muted">Loading inventory...</div>
           </div>

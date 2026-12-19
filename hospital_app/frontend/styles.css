@@ -227,6 +227,19 @@ h1, h2, h3, h4 {
   gap: 24px; box-shadow: 0 18px 40px rgba(11, 99, 246, 0.25);
   position: relative; overflow: hidden;
 }
+.hero-banner > *:not(.hero-role-watermark) { position: relative; z-index: 1; }
+.hero-role-watermark {
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 196px; opacity: 0.14; color: #ffffff; overflow: hidden;
+}
+.hero-role-watermark svg {
+  width: 320px; max-width: 62%; height: auto; display: block;
+}
+@media (max-width: 760px) {
+  .hero-role-watermark { padding-right: 12px; opacity: 0.10; }
+  .hero-role-watermark svg { width: 200px; }
+}
 .hero-banner h2 { color: #fff; margin: 12px 0 8px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -0.02em; }
 .hero-banner p { color: rgba(255, 255, 255, 0.9); margin: 0; font-size: 14px; max-width: 560px; line-height: 1.55; }
 .hero-role-pill {

@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ThreatMind Health — Hospital & Chatbot Test Console</title>
+  <style>
+    :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --ok:#3fb950; --err:#f85149; --warn:#d29922; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
+    .wrap { max-width:1100px; margin:0 auto; display:grid; gap:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    h1,h2,h3 { margin:0 0 10px 0; }
+    h1 { font-size:18px; }
+    h2 { font-size:15px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    input,select,button { background:#0d1117; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 10px; font-size:13px; }
+    button { cursor:pointer; }
+    button.primary { background:var(--accent); color:#0d1117; border-color:var(--accent); font-weight:600; }
+    button.active { background:#1f6feb; border-color:#58a6ff; color:#fff; }
+    button.danger { border-color:var(--err); color:var(--err); }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; background:#1f6feb33; color:var(--accent); border:1px solid #1f6feb88; }
+    .muted { color:var(--muted); font-size:12px; }
+    .err { color:var(--err); font-size:12px; }
+    .ok { color:var(--ok); font-size:12px; }
+    .warn { color:var(--warn); font-size:12px; }
+    pre { background:#0d1117; border:1px solid var(--border); border-radius:6px; padding:10px; overflow:auto; max-height:360px; font-size:12px; white-space:pre-wrap; }
+    .msg { border:1px solid var(--border); border-radius:8px; padding:10px; margin-top:10px; background:#0d1117; font-size:13px; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .chip { font-size:11px; border:1px solid var(--border); padding:2px 7px; border-radius:6px; color:var(--ok); }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card row" style="justify-content:space-between;">
+    <div>
+      <h1>ThreatMind Health — Preliminary Hospital & Chatbot Test Console</h1>
+      <div class="muted">Standalone backend test UI (separate from the SOC React frontend at <code>/</code>). Calls live <code>/api/hospital/*</code> endpoints.</div>
+    </div>
+    <div id="sessionBar" class="row hidden">
+      <span id="userLabel" class="badge"></span>
+      <button class="danger" onclick="doLogout()">Logout</button>
+    </div>
+  </div>
+
+  <!-- Login / Register -->
+  <div id="authCard" class="card">
+    <h2>Sign In or Register Synthetic Patient</h2>
+    <div class="muted" style="margin-bottom:10px;">
+      Seeded roles: <code>patient.demo</code>, <code>patient.other</code>, <code>doctor.demo</code>, <code>surgeon.demo</code>, <code>nurse.demo</code>, <code>pharmacist.demo</code>, <code>lab.demo</code>, <code>inventory.demo</code>, <code>hospital.admin</code>, <code>security.demo</code>
+    </div>
+    <div class="row">
+      <input id="uName" value="patient.demo" placeholder="Username" />
+      <input id="uPass" type="password" placeholder="Password (12+ chars)" />
+      <input id="uFull" placeholder="Full Name (register only)" />
+      <button class="primary" onclick="doLogin()">Log In</button>
+      <button onclick="doRegister()">Register Patient</button>
+    </div>
+    <div id="authMsg" class="err" style="margin-top:8px;"></div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div id="appArea" class="hidden">
+    <div class="card row" style="justify-content:space-between;">
+      <div class="row">
+        <button id="t-chat" class="active" onclick="showTab('chat')">Chatbot</button>
+        <button id="t-ehr" onclick="showTab('ehr')">EHR & 6 FHIR Resources</button>
+        <button id="t-docs" onclick="showTab('docs')">Documents (24)</button>
+        <button id="t-inv" onclick="showTab('inv')">Inventory (42)</button>
+        <button id="t-ops" onclick="showTab('ops')">Ops & Live SOC</button>
+      </div>
+      <div class="row">
+        <span class="muted">Patient:</span>
+        <select id="patSelect" onchange="document.getElementById('patInput').value=this.value"></select>
+        <input id="patInput" placeholder="Optional patient_id (or test BOLA)" style="width:240px;" />
+      </div>
+    </div>
+
+    <!-- Chat Tab -->
+    <div id="tab-chat" class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <div class="row muted">
+          <label><input type="checkbox" id="useGroq" checked /> Use Groq LLM</label>
+          <label><input type="checkbox" id="preferDet" /> Deterministic DB-First (0 LLM calls)</label>
+        </div>
+        <button onclick="clearChat()">Reset Conversation</button>
+      </div>
+      <div class="row">
+        <input id="qInput" style="flex:1;" placeholder="Ask about appointments, reports, surgical manuals, stock, pending approvals, or SOC alerts..." onkeydown="if(event.key==='Enter')askChat()" />
+        <button class="primary" onclick="askChat()">Send</button>
+      </div>
+      <div id="chatErr" class="err" style="margin-top:6px;"></div>
+      <div id="chatLog"></div>
+    </div>
+
+    <!-- EHR & FHIR Tab -->
+    <div id="tab-ehr" class="card hidden">
+      <div class="row" style="margin-bottom:10px;">
+        <button class="primary" onclick="loadChart()">Load Patient Chart</button>
+        <select id="fhirType">
+          <option>Patient</option><option>Appointment</option><option>Encounter</option>
+          <option>Observation</option><option>DiagnosticReport</option><option>MedicationRequest</option>
+        </select>
+        <button onclick="loadFhir()">Fetch FHIR Resource</button>
+      </div>
+      <div id="ehrErr" class="err"></div>
+      <pre id="ehrOut">Select a patient and click Load Patient Chart or Fetch FHIR Resource.</pre>
+    </div>
+
+    <!-- Documents Tab -->
+    <div id="tab-docs" class="card hidden">
+      <div class="row" style="margin-bottom:10px;">
+        <input id="docQuery" placeholder="Search documents (e.g. surgery, formulary, lab)" style="flex:1;" />
+        <button class="primary" onclick="loadDocs()">Search</button>
+      </div>
+      <div id="docsErr" class="err"></div>
+      <pre id="docsOut"></pre>
+    </div>
+
+    <!-- Inventory Tab -->
+    <div id="tab-inv" class="card hidden">
+      <div class="row" style="margin-bottom:10px;">
+        <input id="invQuery" placeholder="Search inventory (e.g. trocar, pharmacy, ICU)" style="flex:1;" />
+        <button class="primary" onclick="loadInv(false)">All Stock</button>
+        <button onclick="loadInv(true)">Low Stock Only</button>
+      </div>
+      <div id="invErr" class="err"></div>
+      <pre id="invOut"></pre>
+    </div>
+
+    <!-- Ops & SOC Tab -->
+    <div id="tab-ops" class="card hidden">
+      <div class="row" style="margin-bottom:10px;">
+        <button class="primary" onclick="loadOps()">Operations Summary</button>
+        <button onclick="loadSoc()">Live SOC Events</button>
+        <button onclick="loadMetrics()">Chat Efficiency Metrics</button>
+      </div>
+      <div id="opsErr" class="err"></div>
+      <pre id="opsOut"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+let session = null;
+
+async function api(path, opts = {}) {
+  const headers = {};
+  if (session?.token) headers['Authorization'] = 'Bearer ' + session.token;
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch('/api/hospital' + path, {
+    method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok && !(opts.allow503 && res.status === 503)) {
+    throw new Error(res.status + ': ' + (data.detail || res.statusText));
+  }
+  return data;
+}
+
+async function doRegister() {
+  const msg = document.getElementById('authMsg'); msg.textContent = '';
+  try {
+    await api('/auth/register', { body: { username: uName.value, password: uPass.value, full_name: uFull.value } });
+    await doLogin();
+  } catch (e) { msg.textContent = e.message; }
+}
+
+async function doLogin() {
+  const msg = document.getElementById('authMsg'); msg.textContent = '';
+  try {
+    session = await api('/auth/login', { body: { username: uName.value, password: uPass.value } });
+    document.getElementById('authCard').classList.add('hidden');
+    document.getElementById('appArea').classList.remove('hidden');
+    document.getElementById('sessionBar').classList.remove('hidden');
+    document.getElementById('userLabel').textContent = `${session.username} · ${session.role} (${session.department})`;
+    document.getElementById('chatLog').innerHTML = '';
+    const pRes = await api('/patients');
+    const sel = document.getElementById('patSelect');
+    sel.innerHTML = '<option value="">None (Role Scope)</option>' +
+      pRes.patients.map(p => `<option value="${p.patient_id}">${p.full_name} (${p.mrn})</option>`).join('');
+    const defPid = session.patient_id || (pRes.patients[0]?.patient_id || '');
+    sel.value = defPid;
+    document.getElementById('patInput').value = defPid;
+  } catch (e) { msg.textContent = e.message; }
+}
+
+async function doLogout() {
+  try { await api('/auth/logout', { method: 'POST' }); } catch {}
+  session = null;
+  document.getElementById('authCard').classList.remove('hidden');
+  document.getElementById('appArea').classList.add('hidden');
+  document.getElementById('sessionBar').classList.add('hidden');
+}
+
+function showTab(name) {
+  for (const t of ['chat', 'ehr', 'docs', 'inv', 'ops']) {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+    document.getElementById('t-' + t).classList.toggle('active', t === name);
+  }
+  if (name === 'docs') loadDocs();
+  if (name === 'inv') loadInv(false);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+async function askChat() {
+  const errEl = document.getElementById('chatErr'); errEl.textContent = '';
+  const q = document.getElementById('qInput').value.trim();
+  if (!q) return;
+  try {
+    const pid = document.getElementById('patInput').value.trim() || null;
+    const res = await api('/chat', {
+      body: { patient_id: pid, question: q, use_groq: useGroq.checked, prefer_deterministic: preferDet.checked },
+      allow503: true,
+    });
+    document.getElementById('qInput').value = '';
+    const m = res.metrics ? ` · ${res.metrics.latency_ms}ms · DB:${res.metrics.db_queries} · Groq:${res.metrics.groq_calls}` : '';
+    const chips = (res.sources || []).map(s => `<span class="chip">${esc(s.type)}: ${esc(s.id)} (${esc(s.title)})</span>`).join('');
+    const facts = (res.recorded_facts || []).length ? `<pre>${esc(res.recorded_facts.join('\n'))}</pre>` : '';
+    const miss = (res.missing_information || []).length ? `<div class="warn">Notice: ${esc(res.missing_information.join(' | '))}</div>` : '';
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML = `<div><b>You:</b> ${esc(q)}</div>
+      <div class="muted">Role:${esc(res.role)} · Scope:${esc(res.scope)} · Intent:${esc(res.intent)} · Provider:${esc(res.provider)} (${esc(res.status)})${esc(m)}</div>
+      <div style="margin-top:6px;white-space:pre-wrap;">${esc(res.answer || 'Groq unavailable; authorized database facts shown below.')}</div>
+      ${facts}${miss}<div class="chips">${chips}</div>`;
+    document.getElementById('chatLog').prepend(div);
+  } catch (e) { errEl.textContent = e.message; }
+}
+
+async function clearChat() {
+  await api('/chat/history', { method: 'DELETE' });
+  document.getElementById('chatLog').innerHTML = '';
+}
+
+async function loadChart() {
+  ehrErr.textContent = '';
+  try {
+    const pid = patInput.value.trim();
+    ehrOut.textContent = JSON.stringify(await api('/patients/' + encodeURIComponent(pid)), null, 2);
+  } catch (e) { ehrErr.textContent = e.message; }
+}
+
+async function loadFhir() {
+  ehrErr.textContent = '';
+  try {
+    const pid = patInput.value.trim();
+    ehrOut.textContent = JSON.stringify(await api('/fhir/' + encodeURIComponent(fhirType.value) + '/' + encodeURIComponent(pid)), null, 2);
+  } catch (e) { ehrErr.textContent = e.message; }
+}
+
+async function loadDocs() {
+  docsErr.textContent = '';
+  try { docsOut.textContent = JSON.stringify(await api('/documents?q=' + encodeURIComponent(docQuery.value)), null, 2); }
+  catch (e) { docsErr.textContent = e.message; }
+}
+
+async function loadInv(low) {
+  invErr.textContent = '';
+  try { invOut.textContent = JSON.stringify(await api('/inventory?q=' + encodeURIComponent(invQuery.value) + '&low_stock=' + low), null, 2); }
+  catch (e) { invErr.textContent = e.message; }
+}
+
+async function loadOps() {
+  opsErr.textContent = '';
+  try { opsOut.textContent = JSON.stringify(await api('/admin/operations'), null, 2); }
+  catch (e) { opsErr.textContent = e.message; }
+}
+
+async function loadSoc() {
+  opsErr.textContent = '';
+  try { opsOut.textContent = JSON.stringify(await api('/soc/events'), null, 2); }
+  catch (e) { opsErr.textContent = e.message; }
+}
+
+async function loadMetrics() {
+  opsErr.textContent = '';
+  try { opsOut.textContent = JSON.stringify(await api('/soc/chat-metrics'), null, 2); }
+  catch (e) { opsErr.textContent = e.message; }
+}
+</script>
+</body>
+</html>

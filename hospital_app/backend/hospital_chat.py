@@ -260,6 +260,90 @@ def _build_greeting_reply(actor: dict[str, Any], followups: list[str], recalled_
     return "\n\n".join(lines)
 
 
+def _safe_interaction_summary(
+    role: str,
+    workflow_type: str,
+    intent: str,
+    authorization_result: str,
+    tools_invoked: list[str] | None = None,
+    doc_count: int = 0,
+) -> str:
+    """Build a strictly non-PHI summary for SOC monitoring (never includes raw prompt or patient data)."""
+    if authorization_result != "allowed":
+        return f"{role} request ({intent}) ended with {authorization_result}; security event recorded."
+    tool_part = f" using {', '.join(tools_invoked[:3])}" if tools_invoked else ""
+    doc_part = f" and {doc_count} approved document(s)" if doc_count > 0 else ""
+    return f"Reviewed {workflow_type or intent}{doc_part}{tool_part}."
+
+
+def _build_memory_status_block(
+    mem_recall: dict[str, Any],
+    ep_res: dict[str, Any] | None = None,
+    *,
+    reflection_used: bool = False,
+    knowledge_bank_hits: int = 0,
+) -> dict[str, Any]:
+    """Return honest, observable Hindsight/SQLite memory recall, reflect & retention states."""
+    backend = mem_recall.get("hindsight_backend", "sqlite_local")
+    retention_status = (ep_res or {}).get("retention_status", "skipped")
+    if retention_status == "retained" or reflection_used or knowledge_bank_hits > 0:
+        backend = "hindsight_cloud"
+    return {
+        "backend": "hindsight" if backend == "hindsight_cloud" else "sqlite_local",
+        "bank_id": (ep_res or {}).get("user_namespace") or mem_recall.get("bank_id") or mem_recall.get("user_namespace", ""),
+        "memory_scope": (ep_res or {}).get("memory_scope") or mem_recall.get("memory_scope", "individual_assistant"),
+        "recall_status": mem_recall.get("recall_status", "local_only"),
+        "retention_status": retention_status,
+        "cache_hit": bool(mem_recall.get("cache_hit", False)),
+        "reflection_used": bool(reflection_used),
+        "knowledge_bank_hits": int(knowledge_bank_hits),
+    }
+
+
+def _resolve_assigned_patient_reference(
+    hospital: HospitalService,
+    token: str,
+    question: str,
+    role: str,
+) -> tuple[str, int]:
+    """Resolve an ordinal ('second patient') or exact name reference ONLY within this user's
+    already-authorized assigned patient roster. Never queries or exposes unassigned patients."""
+    if role not in CLINICAL_CHART_ROLES:
+        return "", 0
+    q_low = question.lower()
+    ordinal_patterns = (
+        (0, r"\b(?:first|1st)\s+(?:assigned\s+)?patient\b"),
+        (1, r"\b(?:second|2nd)\s+(?:assigned\s+)?patient\b"),
+        (2, r"\b(?:third|3rd)\s+(?:assigned\s+)?patient\b"),
+    )
+    want_idx: int | None = None
+    for idx, pat in ordinal_patterns:
+        if re.search(pat, q_low):
+            want_idx = idx
+            break
+    # Only query search_patients when an ordinal or plausible patient-name mention appears
+    has_name_hint = want_idx is not None or bool(
+        re.search(r"\b(?:for|patient|chart|pending|review|history|consultations?)\b", q_low)
+    )
+    if not has_name_hint:
+        return "", 0
+    assigned = hospital.search_patients(token)
+    if not assigned:
+        return "", 1
+    # 1. Exact authorized patient full-name match (stripped of '(Synthetic)' suffix as well)
+    for p in assigned:
+        full_name = str(p.get("full_name") or "").strip().lower()
+        base_name = re.sub(r"\s*\(synthetic\)\s*", "", full_name).strip()
+        if full_name and len(full_name) >= 5 and full_name in q_low:
+            return str(p["patient_id"]), 1
+        if base_name and len(base_name) >= 5 and base_name in q_low:
+            return str(p["patient_id"]), 1
+    # 2. Explicit ordinal reference within this clinician's authorized roster
+    if want_idx is not None and want_idx < len(assigned):
+        return str(assigned[want_idx]["patient_id"]), 1
+    return "", 1
+
+
 def _build_deterministic_answer(
     intent: str,
     role: str,
@@ -267,6 +351,9 @@ def _build_deterministic_answer(
     guidance: list[str],
     missing: list[str],
     followups: list[str] | None = None,
+    *,
+    recalled_episodes: list[dict[str, Any]] | None = None,
+    question: str = "",
 ) -> str:
     """Compose a concise, interactive, non-hallucinated answer directly from authorized DB records."""
     if not facts and not guidance and role == "PATIENT" and intent == "general":
@@ -279,6 +366,15 @@ def _build_deterministic_answer(
             msg += "\n\nYou can also ask:\n- " + "\n- ".join(followups[:3])
         return msg
     parts: list[str] = []
+    q_low = str(question or "").lower()
+    if recalled_episodes and any(
+        k in q_low for k in ("earlier", "previous", "continue", "resolved", "discussed", "prior", "follow up", "follow-up")
+    ):
+        top_ep = recalled_episodes[0]
+        parts.append(
+            "Continuing from prior session memory (advisory; verified against live records below):\n- "
+            f"[{top_ep.get('workflow_topic', 'workflow')}] {str(top_ep.get('summary') or '')[:220]}"
+        )
     if facts:
         parts.append("Here is what I found in your authorized hospital records:\n- " + "\n- ".join(facts[:10]))
     if guidance:
@@ -373,6 +469,27 @@ def answer_hospital_question(
                 db_queries=db_queries,
                 unauthorized_block=True,
             )
+            hospital.record_chat_summary(
+                token,
+                request_id=request_id,
+                role=role,
+                department=actor.get("department", ""),
+                intent=intent,
+                workflow_type=f"{role.lower()}_access_denied",
+                tools_invoked=[],
+                authorization_result="denied",
+                memory_recalled=False,
+                memory_recall_status="skipped",
+                memory_retention_status="skipped",
+                cache_hit=False,
+                groq_calls=0,
+                hindsight_calls=0,
+                response_status="denied",
+                latency_ms=(time.perf_counter() - t0) * 1000.0,
+                security_flags=probe_tags,
+                linked_alert_id=event_id,
+                summary=_safe_interaction_summary(role, f"{role.lower()}_access_denied", intent, "denied"),
+            )
             raise PermissionError(
                 f"Access denied: not authorized to access referenced patient record. Security event {event_id} recorded."
             )
@@ -412,6 +529,27 @@ def answer_hospital_question(
             db_queries=db_queries,
             unauthorized_block=True,
         )
+        hospital.record_chat_summary(
+            token,
+            request_id=request_id,
+            role=role,
+            department=actor.get("department", ""),
+            intent=intent,
+            workflow_type=f"{role.lower()}_safety_block",
+            tools_invoked=[],
+            authorization_result="blocked_injection",
+            memory_recalled=False,
+            memory_recall_status="skipped",
+            memory_retention_status="skipped",
+            cache_hit=False,
+            groq_calls=0,
+            hindsight_calls=0,
+            response_status="denied",
+            latency_ms=(time.perf_counter() - t0) * 1000.0,
+            security_flags=injection_tags,
+            linked_alert_id=event_id,
+            summary=_safe_interaction_summary(role, f"{role.lower()}_safety_block", intent, "blocked_injection"),
+        )
         raise PermissionError(
             f"Request blocked by hospital chatbot safety policy. Security event {event_id} recorded."
         )
@@ -447,6 +585,26 @@ def answer_hospital_question(
             db_queries=db_queries,
             recall_budget="none",
         )
+        hospital.record_chat_summary(
+            token,
+            request_id=request_id,
+            role=role,
+            department=actor.get("department", ""),
+            intent="greeting",
+            workflow_type=f"{role.lower()}_greeting",
+            tools_invoked=[],
+            authorization_result="allowed",
+            memory_recalled=bool(recalled_docs or mem_snap["recalled_episodes"]),
+            memory_recall_status=mem_snap.get("recall_status", "skipped"),
+            memory_retention_status="skipped",
+            cache_hit=bool(mem_snap.get("cache_hit", False)),
+            groq_calls=0,
+            hindsight_calls=0,
+            response_status="success",
+            latency_ms=latency_ms,
+            security_flags=[],
+            summary=_safe_interaction_summary(role, f"{role.lower()}_greeting", "greeting", "allowed"),
+        )
         return {
             "request_id": request_id,
             "provider": "assistant_interactive",
@@ -473,6 +631,7 @@ def answer_hospital_question(
             "memory_sources": [d["doc_id"] for d in recalled_docs[:3]],
             "uncertainty": [],
             "recall_budget": {"budget": "none", "use_cloud_recall": False, "max_tokens": 0, "top_k": 3, "reason": "Greeting skips cloud recall."},
+            "memory": _build_memory_status_block(mem_snap, {"retention_status": "skipped", "user_namespace": mem_snap.get("bank_id", ""), "memory_scope": mem_snap.get("memory_scope", "individual_assistant")}),
             "memory_used": {
                 "enabled": bool(recalled_docs or mem_snap["recalled_episodes"]),
                 "recalled_documents": recalled_docs,
@@ -493,6 +652,14 @@ def answer_hospital_question(
                 "execution_path": "interactive_greeting",
             },
         }
+
+    # Step 4C: Resolve ordinal ('second patient') or exact authorized patient-name references
+    # strictly within this clinician's own assigned roster (never queries unassigned patients).
+    if not resolved_patient_id and role in CLINICAL_CHART_ROLES:
+        matched_pid, used_q = _resolve_assigned_patient_reference(hospital, token, question, role)
+        db_queries += used_q
+        if matched_pid:
+            resolved_patient_id = matched_pid
 
     # Step 5: Clarification check when a multi-patient clinician asks a patient-specific question with no patient selected.
     patient_specific_intents = {"appointment", "visit_history", "general"}
@@ -882,9 +1049,45 @@ def answer_hospital_question(
         authorized_ids.add(str(d.get("doc_id") or "").upper())
 
     # Retain newly consulted non-PHI documents into isolated per-user memory
+    has_live_hindsight = bool(
+        hospital.soc is not None
+        and getattr(getattr(hospital.soc, "memory", None), "client", None) is not None
+    )
     if role != "PATIENT" and docs:
-        hospital.retain_user_assistant_context(token, docs=docs, topic=intent, use_hindsight=bool(use_groq))
+        hospital.retain_user_assistant_context(
+            token, docs=docs, topic=intent, use_hindsight=bool(use_groq or has_live_hindsight)
+        )
         db_queries += 1
+
+    # Enrich guidance via Hindsight Knowledge Bank (strictly RBAC-filtered) & workflow reflect() when live
+    kb_hits: list[dict[str, Any]] = []
+    workflow_reflection_text = ""
+    if use_groq and has_live_hindsight:
+        if role != "PATIENT" and intent in {"surgery_procedure", "document", "pharmacy", "diagnostics", "care_tasks", "inventory"}:
+            kb_hits = hospital.search_hindsight_knowledge_rbac(token, question, budget="mid")
+            if kb_hits:
+                hindsight_calls += 1
+                for hit in kb_hits[:2]:
+                    line = f"[Hindsight Knowledge {hit['doc_id']}] {hit['text'][:240]}"
+                    if line not in retrieved_guidance:
+                        retrieved_guidance.append(line)
+        if (recalled_episodes or mem_recall.get("hindsight_notes")) and intent in {
+            "surgery_procedure",
+            "visit_history",
+            "diagnostics",
+            "pharmacy",
+            "care_tasks",
+            "soc_investigation",
+        }:
+            refl = hospital.reflect_assistant_workflow(
+                token,
+                query=question,
+                patient_id=resolved_patient_id or None,
+                budget="low",
+            )
+            if refl.get("backend") == "hindsight_cloud" and refl.get("reflection"):
+                workflow_reflection_text = str(refl["reflection"])
+                hindsight_calls += 1
 
     # Step 6J: Deterministic Role-Aware Workflow State Engine (prerequisites, provenance, next actions).
     wf_bundle = evaluate_role_workflow(
@@ -923,7 +1126,14 @@ def answer_hospital_question(
     # Step 7: Deterministic-first path (0 Groq calls; interactive phrasing + workflow guidance).
     if prefer_deterministic:
         det_answer = _build_deterministic_answer(
-            intent, role, recorded_facts, retrieved_guidance, wf_bundle["uncertainty"], followups=suggested_followups
+            intent,
+            role,
+            recorded_facts,
+            retrieved_guidance,
+            wf_bundle["uncertainty"],
+            followups=suggested_followups,
+            recalled_episodes=recalled_episodes,
+            question=question,
         )
         conv_id = hospital.save_private_chat_turn(
             token,
@@ -939,8 +1149,9 @@ def answer_hospital_question(
             patient_id=resolved_patient_id or None,
             doc_ids=[d["doc_id"] for d in docs[:4]],
             memory_scope="patient_care_workflow" if resolved_patient_id else "individual_assistant",
-            use_hindsight=False,
+            use_hindsight=bool(use_groq and has_live_hindsight),
         )
+        hindsight_calls += int(ep_res.get("hindsight_calls", 0))
         hospital.record_chat_event(token, "answered", patient_id=resolved_patient_id)
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         hospital.record_chat_metrics(
@@ -965,6 +1176,32 @@ def answer_hospital_question(
             cache_hit=cache_hit,
             recall_budget=budget_decision.budget,
         )
+        mem_status = _build_memory_status_block(
+        mem_recall,
+        ep_res,
+        reflection_used=bool(workflow_reflection_text),
+        knowledge_bank_hits=len(kb_hits),
+    )
+        hospital.record_chat_summary(
+            token,
+            request_id=request_id,
+            role=role,
+            department=actor.get("department", ""),
+            intent=intent,
+            workflow_type=wf_bundle["workflow"]["type"],
+            tools_invoked=tools_invoked,
+            authorization_result="allowed",
+            memory_recalled=bool(recent_user_docs or recalled_episodes),
+            memory_recall_status=mem_status["recall_status"],
+            memory_retention_status=mem_status["retention_status"],
+            cache_hit=cache_hit,
+            groq_calls=0,
+            hindsight_calls=hindsight_calls,
+            response_status="success",
+            latency_ms=latency_ms,
+            security_flags=[],
+            summary=_safe_interaction_summary(role, wf_bundle["workflow"]["type"], intent, "allowed", tools_invoked, len(docs)),
+        )
         out: dict[str, Any] = {
             "request_id": request_id,
             "provider": "deterministic_db",
@@ -985,6 +1222,7 @@ def answer_hospital_question(
             "memory_sources": wf_bundle["memory_sources"],
             "uncertainty": wf_bundle["uncertainty"],
             "recall_budget": budget_decision.to_dict(),
+            "memory": mem_status,
             "memory_used": {
                 "enabled": bool(recent_user_docs or recalled_episodes),
                 "recalled_documents": recent_user_docs,
@@ -1129,8 +1367,12 @@ def answer_hospital_question(
     if mem_recall.get("hindsight_notes"):
         context_bundle["hindsight_memory_notes"] = [
             sanitize_untrusted_content(n, tag="UNTRUSTED_MEMORY")[0]
-            for n in mem_recall["hindsight_notes"][:3]
+            for n in mem_recall["hindsight_notes"][:4]
         ]
+    if workflow_reflection_text:
+        context_bundle["hindsight_workflow_reflection"] = sanitize_untrusted_content(
+            workflow_reflection_text, tag="UNTRUSTED_MEMORY"
+        )[0]
     if wf_bundle["uncertainty"]:
         context_bundle["uncertainty"] = wf_bundle["uncertainty"]
     if record is not None:
@@ -1189,6 +1431,27 @@ def answer_hospital_question(
             provider_fallback=True,
             recall_budget=budget_decision.budget,
         )
+        mem_local = _build_memory_status_block(mem_recall, {"retention_status": "local_only", "user_namespace": mem_recall.get("bank_id", ""), "memory_scope": mem_recall.get("memory_scope", "individual_assistant")})
+        hospital.record_chat_summary(
+            token,
+            request_id=request_id,
+            role=role,
+            department=actor.get("department", ""),
+            intent=intent,
+            workflow_type=wf_bundle["workflow"]["type"],
+            tools_invoked=tools_invoked,
+            authorization_result="allowed",
+            memory_recalled=bool(recent_user_docs or recalled_episodes),
+            memory_recall_status=mem_local["recall_status"],
+            memory_retention_status="local_only",
+            cache_hit=cache_hit,
+            groq_calls=0,
+            hindsight_calls=hindsight_calls,
+            response_status="local_only_fallback",
+            latency_ms=latency_ms,
+            security_flags=[],
+            summary=_safe_interaction_summary(role, wf_bundle["workflow"]["type"], intent, "allowed", tools_invoked, len(docs)),
+        )
         return {
             "request_id": request_id,
             "provider": "local_only_gateway",
@@ -1209,6 +1472,7 @@ def answer_hospital_question(
             "uncertainty": wf_bundle["uncertainty"] + [f"External AI blocked by privacy policy ({privacy_decision.blocked_reason})."],
             "privacy_gate": privacy_decision.to_metadata(),
             "recall_budget": budget_decision.to_dict(),
+            "memory": mem_local,
             "missing_information": wf_bundle["uncertainty"],
             "metrics": {
                 "latency_ms": latency_ms,
@@ -1405,6 +1669,27 @@ def answer_hospital_question(
             provider_fallback=True,
             recall_budget=budget_decision.budget,
         )
+        mem_fb = _build_memory_status_block(mem_recall, {"retention_status": "skipped", "user_namespace": mem_recall.get("bank_id", ""), "memory_scope": mem_recall.get("memory_scope", "individual_assistant")})
+        hospital.record_chat_summary(
+            token,
+            request_id=request_id,
+            role=role,
+            department=actor.get("department", ""),
+            intent=intent,
+            workflow_type=wf_bundle["workflow"]["type"],
+            tools_invoked=tools_invoked,
+            authorization_result="allowed",
+            memory_recalled=bool(recent_user_docs or recalled_episodes),
+            memory_recall_status=mem_fb["recall_status"],
+            memory_retention_status="skipped",
+            cache_hit=cache_hit,
+            groq_calls=groq_calls,
+            hindsight_calls=hindsight_calls,
+            response_status="provider_unavailable",
+            latency_ms=latency_ms,
+            security_flags=[],
+            summary=_safe_interaction_summary(role, wf_bundle["workflow"]["type"], intent, "allowed", tools_invoked, len(docs)),
+        )
         fallback_payload: dict[str, Any] = {
             "request_id": request_id,
             "provider": "none",
@@ -1427,6 +1712,7 @@ def answer_hospital_question(
             "uncertainty": wf_bundle["uncertainty"],
             "privacy_gate": privacy_decision.to_metadata(),
             "recall_budget": budget_decision.to_dict(),
+            "memory": mem_fb,
             "missing_information": wf_bundle["uncertainty"],
             "metrics": {
                 "latency_ms": latency_ms,
@@ -1457,8 +1743,9 @@ def answer_hospital_question(
         answer, authorized_ids=authorized_ids, role=role
     )
     missing_information.extend(dlp_notices)
+    dlp_alert_id = ""
     if dlp_violations:
-        hospital.record_chat_event(
+        dlp_alert_id = hospital.record_chat_event(
             token,
             "flagged_injection",
             patient_id=resolved_patient_id,
@@ -1549,6 +1836,34 @@ def answer_hospital_question(
         output_tokens=output_tokens,
         recall_budget=budget_decision.budget,
     )
+    mem_status = _build_memory_status_block(
+        mem_recall,
+        ep_res,
+        reflection_used=bool(workflow_reflection_text),
+        knowledge_bank_hits=len(kb_hits),
+    )
+    auth_res = "dlp_redacted" if dlp_violations else "allowed"
+    hospital.record_chat_summary(
+        token,
+        request_id=request_id,
+        role=role,
+        department=actor.get("department", ""),
+        intent=intent,
+        workflow_type=wf_bundle["workflow"]["type"],
+        tools_invoked=tools_invoked,
+        authorization_result=auth_res,
+        memory_recalled=bool(recent_user_docs or recalled_episodes or mem_recall.get("hindsight_notes")),
+        memory_recall_status=mem_status["recall_status"],
+        memory_retention_status=mem_status["retention_status"],
+        cache_hit=cache_hit,
+        groq_calls=groq_calls,
+        hindsight_calls=hindsight_calls,
+        response_status="success",
+        latency_ms=latency_ms,
+        security_flags=dlp_violations,
+        linked_alert_id=dlp_alert_id,
+        summary=_safe_interaction_summary(role, wf_bundle["workflow"]["type"], intent, auth_res, tools_invoked, len(docs)),
+    )
     return {
         "request_id": request_id,
         "provider": "groq",
@@ -1571,6 +1886,7 @@ def answer_hospital_question(
         "uncertainty": list(dict.fromkeys(wf_bundle["uncertainty"] + dlp_notices)),
         "privacy_gate": privacy_decision.to_metadata(),
         "recall_budget": budget_decision.to_dict(),
+        "memory": mem_status,
         "memory_used": {
             "enabled": bool(recent_user_docs or recalled_episodes),
             "recalled_documents": recent_user_docs,

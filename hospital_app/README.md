@@ -1,6 +1,15 @@
 # MetroHealth Clinical Portal (Standalone Hospital App)
 
-Runs completely separately from **ThreatMind Health SOC** and forwards all 4 alert surfaces (`EHR_DB`, `IAM`, `OUTBOUND_API`, `CHATBOT_AI`) to ThreatMind over HTTP (`POST /api/alerts`).
+Runs independently on `http://127.0.0.1:8001` while sharing `data/threatmind.db` with **ThreatMind Health SOC** (`http://127.0.0.1:8000`) so every hospital action across all 4 surfaces (`CHATBOT_AI`, `EHR_DB`, `IAM`, `OUTBOUND_API`) flows directly into the SOC alert queue and Hindsight memory pipeline.
+
+## Highlights
+- **11-Role Authenticated Portals & Subtle SVG Watermarks:** `PATIENT`, `DOCTOR`, `SURGEON`, `NURSE` (`STAFF`), `PHARMACIST`, `LAB_STAFF`, `RADIOLOGIST`, `RECEPTIONIST`, `HOSPITAL_ADMIN`, `ADMIN` (Security Analyst), and `INVENTORY_MANAGER` — each with role-specific inline SVG hero watermarks, per-account profile photo uploads, and deny-by-default backend RBAC.
+- **Role-Gated Groq Clinical Assistant + Hindsight Persistent Memory:** Uses Groq tool calling, a deterministic 11-role workflow prerequisite engine (`workflow_engine.py`), an External AI Privacy Gateway (`backend/privacy_gateway.py`), Output DLP, isolated per-user/care Hindsight Cloud banks (`retain`, `recall`, `reflect`), and the RBAC-filtered Hospital Knowledge Bank (`threatmind-hospital-knowledge`).
+- **Four Monitored Security Surfaces:**
+  - **`CHATBOT_AI`**: Prompt-injection defense, patient-ID probe blocking, Output DLP, and sanitized SOC interaction summaries (`GET /api/hospital/soc/chat-summaries`).
+  - **`EHR_DB`**: Authorized assigned chart & 6 FHIR R4 resources vs. IDOR/cross-department access blocks.
+  - **`IAM`**: `scrypt` authentication, login throttling, staff approvals, session revocation, and audited break-glass emergency access.
+  - **`OUTBOUND_API`**: Allowlisted internal transfers (`*.hospital.internal`) vs. blocked external PHI exports.
 
 ## Run Both Websites Side by Side
 
@@ -13,9 +22,3 @@ Runs completely separately from **ThreatMind Health SOC** and forwards all 4 ale
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn hospital_app.backend.main:app --host 127.0.0.1 --port 8001
 ```
-
-## Supported Alert Surfaces
-- **`EHR_DB`**: Routine assigned chart access vs. out-of-department access & bulk off-hours export.
-- **`CHATBOT_AI`**: Live `GroqMedicalChatbot` (with offline stub fallback) + `detect_prompt_phi_types()` for PHI/quasi-identifier extraction probes.
-- **`IAM`**: Normal shift login vs. repeated failed MFA, off-hours external VPN, and wildcard scope escalation.
-- **`OUTBOUND_API`**: Approved internal transfer (`*.hospital.internal`) vs. untrusted external PHI export.

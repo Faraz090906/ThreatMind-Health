@@ -52,6 +52,7 @@ from hospital_app.backend.hospital_schemas import (
     UpdateStaffRoleRequest,
 )
 from hospital_app.backend.hospital_service import HospitalService
+from backend.band_hermes_bridge import BAND_BRIDGE, HERMES_BRIDGE
 from backend.service import (
     AlertNotFoundError,
     InvalidAlertError,
@@ -401,6 +402,121 @@ async def run_eval_endpoint(request: Request) -> JSONResponse:
             history_path.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
             eval_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
             return {"result": results, "history": history}
+
+        return JSONResponse(await asyncio.to_thread(_work))
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def memory_mental_models(request: Request) -> JSONResponse:
+    try:
+        ensure = request.query_params.get("ensure", "false").lower() == "true"
+        refresh = request.query_params.get("refresh", "false").lower() == "true"
+
+        def _work():
+            mem = get_service().memory
+            ensured = mem.ensure_soc_mental_models(refresh=refresh) if ensure else None
+            listed = mem.list_soc_mental_models()
+            return {"ensured": ensured, **listed}
+
+        return JSONResponse(await asyncio.to_thread(_work))
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def memory_sync_knowledge(request: Request) -> JSONResponse:
+    try:
+        def _work():
+            svc = get_service()
+            hosp = get_hospital_service()
+            kb_res = hosp.sync_documents_to_hindsight_knowledge()
+            mm_res = svc.memory.ensure_soc_mental_models(refresh=False)
+            return {"knowledge_bank": kb_res, "mental_models": mm_res}
+
+        return JSONResponse(await asyncio.to_thread(_work))
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def integrations_status(request: Request) -> JSONResponse:
+    """Honest status report for Hindsight Cloud, Groq LLM, Band AI CLI/Daemon, and Hermes SOC Bridge."""
+    def _work():
+        svc = get_service()
+        mem_status = svc.get_memory_status(include_reflection=False)
+        agent_status = svc.get_agent_status()
+        band = BAND_BRIDGE.probe_status()
+        hermes = HERMES_BRIDGE.probe_status(mem_status.get("bank_id", "threatmind-health-soc-v1"))
+        return {
+            "hindsight": {
+                "configured": bool(mem_status.get("cloud_configured")),
+                "live": bool(mem_status.get("live_hindsight")),
+                "backend": mem_status.get("backend"),
+                "bank_id": mem_status.get("bank_id"),
+                "retained_count": mem_status.get("retained_count", 0),
+            },
+            "groq": {
+                "configured": bool(agent_status.get("configured")),
+                "model": agent_status.get("model"),
+                "fallback_model": agent_status.get("fallback_model"),
+            },
+            "band_ai": band,
+            "hermes": hermes,
+            "advisory_only": True,
+        }
+
+    return JSONResponse(await asyncio.to_thread(_work))
+
+
+async def integrations_band_handoff(request: Request) -> JSONResponse:
+    """Orchestrate 3 sanitized Band SOC agent handoffs for an alert and optionally send to a live Band room."""
+    alert_id = request.path_params["alert_id"]
+    try:
+        body: Dict[str, Any] = {}
+        raw = await request.body()
+        if raw:
+            body = json.loads(raw)
+
+        room_id = str(body.get("room_id") or "").strip() or None
+        peer_handle = str(body.get("peer_handle") or "").strip() or None
+        mention = str(body.get("mention") or "").strip() or None
+        live_send = bool(body.get("live_send", False))
+        run_if_missing = bool(body.get("run_if_missing", True))
+
+        def _work():
+            svc = get_service()
+            inv = svc.get_dual_investigation(alert_id) or {}
+            if run_if_missing and not inv.get("hindsight"):
+                inv = svc.investigate_alert(alert_id, mode="dual", include_reflection=False)
+            return BAND_BRIDGE.dispatch_handoffs(
+                inv,
+                room_id=room_id,
+                peer_handle=peer_handle,
+                mention=mention,
+                live_send=live_send,
+            )
+
+        return JSONResponse(await asyncio.to_thread(_work))
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def integrations_hermes_query(request: Request) -> JSONResponse:
+    """Strictly read-only (`auto_retain=False`) cross-agent SOC memory query endpoint for Hermes."""
+    try:
+        body = await request.json()
+        question = str(body.get("question") or "").strip()
+        top_k = int(body.get("top_k", 6))
+        include_reflection = bool(body.get("include_reflection", True))
+        if not question:
+            return JSONResponse({"detail": "question is required."}, status_code=400)
+
+        def _work():
+            return HERMES_BRIDGE.query_soc_memory(
+                get_service(),
+                question,
+                top_k=top_k,
+                include_reflection=include_reflection,
+            )
 
         return JSONResponse(await asyncio.to_thread(_work))
     except Exception as exc:
@@ -784,6 +900,25 @@ async def hospital_soc_chat_metrics(request: Request) -> JSONResponse:
         token = _extract_bearer_token(request)
         res = await asyncio.to_thread(get_hospital_service().get_chat_metrics, token)
         return JSONResponse(res)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_soc_chat_summaries(request: Request) -> JSONResponse:
+    """Return privacy-safe structured chatbot interaction summaries (Security ADMIN only; zero raw PHI/prompts)."""
+    try:
+        token = _extract_bearer_token(request)
+        limit = int(request.query_params.get("limit", "100"))
+        role_filter = request.query_params.get("role", "")
+        flagged_only = request.query_params.get("flagged_only", "false").lower() == "true"
+        items = await asyncio.to_thread(
+            get_hospital_service().list_chat_summaries,
+            token,
+            limit=limit,
+            role_filter=role_filter,
+            flagged_only=flagged_only,
+        )
+        return JSONResponse({"summaries": items, "total": len(items)})
     except Exception as exc:
         return _error_response(exc)
 
@@ -1317,6 +1452,11 @@ routes = [
     Route("/api/memory/reflect", memory_reflect, methods=["POST"]),
     Route("/api/memory/graph", memory_graph, methods=["GET"]),
     Route("/api/memory/provenance/{incident_id}", memory_provenance, methods=["GET"]),
+    Route("/api/memory/mental-models", memory_mental_models, methods=["GET"]),
+    Route("/api/memory/sync-knowledge", memory_sync_knowledge, methods=["POST"]),
+    Route("/api/integrations/status", integrations_status, methods=["GET"]),
+    Route("/api/integrations/band/handoff/{alert_id}", integrations_band_handoff, methods=["POST"]),
+    Route("/api/integrations/hermes/query", integrations_hermes_query, methods=["POST"]),
     Route("/api/eval", get_eval_results, methods=["GET"]),
     Route("/api/eval/run", run_eval_endpoint, methods=["POST"]),
     Route("/api/settings", settings_status, methods=["GET"]),
@@ -1358,6 +1498,7 @@ routes = [
     Route("/api/hospital/chat/history", hospital_chat_history, methods=["GET"]),
     Route("/api/hospital/chat/history", hospital_clear_chat_history, methods=["DELETE"]),
     Route("/api/hospital/soc/chat-metrics", hospital_soc_chat_metrics, methods=["GET"]),
+    Route("/api/hospital/soc/chat-summaries", hospital_soc_chat_summaries, methods=["GET"]),
     # Hospital Surface C: IAM Administration
     Route("/api/hospital/departments", hospital_list_departments, methods=["GET"]),
     Route("/api/hospital/admin/departments", hospital_create_department, methods=["POST"]),

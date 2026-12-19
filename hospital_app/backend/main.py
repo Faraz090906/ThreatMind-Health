@@ -1,10 +1,12 @@
 """Standalone MetroHealth Hospital Portal Server (port 8001).
 
-Directly reuses the real hospital backend modules from `backend/`:
-  - backend/hospital_service.py (Auth, scrypt, 9-role RBAC, EHR/FHIR, exports, outbox)
-  - backend/hospital_chat.py    (Role-aware controlled Groq clinical chatbot)
-  - backend/hospital_runtime.py (DB bootstrap & synthetic demo seeding)
-  - backend/hospital_schemas.py (Strict Pydantic request/response contracts)
+Directly reuses the hospital backend modules from `hospital_app/backend/`:
+  - hospital_service.py (Auth, scrypt, 11-role RBAC, EHR/FHIR, exports, isolated Hindsight banks, outbox)
+  - hospital_chat.py    (Role-aware controlled Groq clinical chatbot with Hindsight recall/reflect/knowledge)
+  - hospital_runtime.py (DB bootstrap & synthetic demo seeding)
+  - hospital_schemas.py (Strict Pydantic request/response contracts)
+  - hospital_tools.py   (Role-gated Groq tool registry & zero-trust dispatcher)
+  - workflow_engine.py  (Deterministic 11-role workflow prerequisite & provenance engine)
 
 Runs as a completely separate web server on http://127.0.0.1:8001 while sharing
 `data/threatmind.db` with ThreatMind Health SOC (http://127.0.0.1:8000) so all

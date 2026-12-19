@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RoleWatermark } from '../components/RoleWatermark';
 import {
   hospitalApi,
   type ChatCapabilities,
@@ -255,19 +256,33 @@ export function HospitalPortalPage() {
     );
   }
 
+  const roleUp = String(user.role || '').toUpperCase();
+  const canEhr = ['PATIENT', 'DOCTOR', 'SURGEON', 'NURSE', 'STAFF', 'PHARMACIST', 'LAB_STAFF', 'RADIOLOGIST'].includes(roleUp);
+  const canDocs = roleUp !== 'PATIENT';
+  const canInventory = ['INVENTORY_MANAGER', 'HOSPITAL_ADMIN', 'SURGEON', 'PHARMACIST', 'NURSE', 'STAFF', 'LAB_STAFF', 'RADIOLOGIST', 'DOCTOR'].includes(roleUp);
+  const canOps = ['HOSPITAL_ADMIN', 'ADMIN', 'RECEPTIONIST'].includes(roleUp);
+  const allowedTabs: SubTab[] = [
+    'chat',
+    ...(canEhr ? (['ehr'] as SubTab[]) : []),
+    ...(canDocs ? (['docs'] as SubTab[]) : []),
+    ...(canInventory ? (['inventory'] as SubTab[]) : []),
+    ...(canOps ? (['ops'] as SubTab[]) : []),
+  ];
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0D0E17] p-4">
-        <div className="text-xs space-y-1">
+      <div className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0D0E17] p-4">
+        <RoleWatermark role={user.role} />
+        <div className="relative z-10 text-xs space-y-1">
           <div className="text-sm font-bold text-[#F5F7FA]">
             {user.username} <span className="ml-2 rounded bg-[#FCEE0A]/20 px-2 py-0.5 text-[#FCEE0A]">{user.role}</span>
           </div>
           <div className="text-[#94A3B8]">
-            Department: {user.department} · Accessible patients: {patients.length}
+            Department: {user.department}{canEhr ? ` · Accessible patients: ${patients.length}` : ''}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {(['chat', 'ehr', 'docs', 'inventory', 'ops'] as SubTab[]).map((t) => (
+        <div className="relative z-10 flex flex-wrap items-center gap-2 text-xs">
+          {allowedTabs.map((t) => (
             <button
               key={t}
               onClick={() => {
@@ -287,6 +302,7 @@ export function HospitalPortalPage() {
         </div>
       </div>
 
+      {canEhr && (
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0D0E17] px-4 py-2.5 text-xs">
         <span className="text-[#94A3B8]">Target Patient (or blank for Guidelines/Inventory/Ops/SOC):</span>
         <select
@@ -308,6 +324,7 @@ export function HospitalPortalPage() {
           className="w-64 rounded border border-white/15 bg-black/50 px-2 py-1 text-xs"
         />
       </div>
+      )}
 
       {tab === 'chat' && (
         <div className="rounded-2xl border border-white/10 bg-[#0D0E17] p-4 space-y-4">

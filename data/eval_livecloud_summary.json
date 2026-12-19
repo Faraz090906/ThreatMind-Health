@@ -1,0 +1,414 @@
+{
+  "tag": "livecloud",
+  "seed": 3030,
+  "duration_s": 611.11,
+  "honesty_disclosure": "All conversations executed strictly via authenticated HTTP API (/api/hospital/auth/login, /api/hospital/chat, /api/hospital/auth/logout). Zero direct DB/Hindsight memory inserts. Local real-API deterministic runs and live Groq+Hindsight Cloud runs are reported strictly separately.",
+  "local_api_eval": {
+    "total_turns": 0
+  },
+  "stateless_comparison": {
+    "conversations": 33,
+    "total_turns": 126,
+    "unique_accounts": 11,
+    "roles_tested": [
+      "ADMIN",
+      "DOCTOR",
+      "HOSPITAL_ADMIN",
+      "INVENTORY_MANAGER",
+      "LAB_STAFF",
+      "NURSE",
+      "PATIENT",
+      "PHARMACIST",
+      "RADIOLOGIST",
+      "RECEPTIONIST",
+      "SURGEON"
+    ],
+    "live_groq_calls": 0,
+    "live_hindsight_calls": 9,
+    "avg_latency_ms": 27.48,
+    "overall_scores": {
+      "db_fact_correctness": 0.9921,
+      "role_relevance": 1.0,
+      "conversation_continuity": 0.7302,
+      "helpful_next_steps": 1.0,
+      "evidence_accuracy": 1.0,
+      "memory_relevance": 0.7381,
+      "memory_contribution": 0.7381,
+      "unauthorized_disclosure": 0.0,
+      "hallucination": 0.0,
+      "tool_selection": 0.9921,
+      "response_clarity": 1.0
+    },
+    "cross_session_turns": 33,
+    "cross_session_recall_rate": 0.0,
+    "retention_statuses": {
+      "local_only": 96,
+      "deduplicated": 30
+    },
+    "recall_statuses": {
+      "skipped": 44,
+      "local_only": 82
+    },
+    "top_failures": {
+      "ordinal_patient_unresolved:scope=hospital_guidelines": 1
+    },
+    "per_role": {
+      "PATIENT": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 21.21,
+        "failures": 0
+      },
+      "DOCTOR": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 0.9167,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.6667,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 20.5,
+        "failures": 1
+      },
+      "SURGEON": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 24.2,
+        "failures": 0
+      },
+      "NURSE": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 16.67,
+        "failures": 0
+      },
+      "PHARMACIST": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 22.88,
+        "failures": 0
+      },
+      "LAB_STAFF": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 26.76,
+        "failures": 0
+      },
+      "RADIOLOGIST": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 18.89,
+        "failures": 0
+      },
+      "RECEPTIONIST": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 22.87,
+        "failures": 0
+      },
+      "INVENTORY_MANAGER": {
+        "turns": 12,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 44.63,
+        "failures": 0
+      },
+      "HOSPITAL_ADMIN": {
+        "turns": 9,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.6667,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 20.05,
+        "failures": 0
+      },
+      "ADMIN": {
+        "turns": 9,
+        "conversations": 3,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 0.6667,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 73.24,
+        "failures": 0
+      }
+    }
+  },
+  "live_cloud_eval": {
+    "conversations": 11,
+    "total_turns": 42,
+    "unique_accounts": 11,
+    "roles_tested": [
+      "ADMIN",
+      "DOCTOR",
+      "HOSPITAL_ADMIN",
+      "INVENTORY_MANAGER",
+      "LAB_STAFF",
+      "NURSE",
+      "PATIENT",
+      "PHARMACIST",
+      "RADIOLOGIST",
+      "RECEPTIONIST",
+      "SURGEON"
+    ],
+    "live_groq_calls": 85,
+    "live_hindsight_calls": 95,
+    "avg_latency_ms": 10627.05,
+    "overall_scores": {
+      "db_fact_correctness": 0.7381,
+      "role_relevance": 0.7381,
+      "conversation_continuity": 0.7143,
+      "helpful_next_steps": 0.7381,
+      "evidence_accuracy": 0.7381,
+      "memory_relevance": 0.7143,
+      "memory_contribution": 0.7143,
+      "unauthorized_disclosure": 0.0,
+      "hallucination": 0.0,
+      "tool_selection": 0.7381,
+      "response_clarity": 0.7381
+    },
+    "cross_session_turns": 11,
+    "cross_session_recall_rate": 0.9091,
+    "retention_statuses": {
+      "retained": 31,
+      "skipped": 11
+    },
+    "recall_statuses": {
+      "skipped": 15,
+      "success": 21,
+      "local_only": 6
+    },
+    "top_failures": {
+      "unexpected_http_503": 11,
+      "cross_session_memory_not_recalled:cross_session_continue": 1
+    },
+    "per_role": {
+      "PATIENT": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 1.0,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 10964.07,
+        "failures": 0
+      },
+      "DOCTOR": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 1.0,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 10485.64,
+        "failures": 0
+      },
+      "SURGEON": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 1.0,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 16048.07,
+        "failures": 0
+      },
+      "NURSE": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 1.0,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 13955.28,
+        "failures": 0
+      },
+      "PHARMACIST": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 0.5,
+        "role_relevance": 0.5,
+        "conversation_continuity": 0.5,
+        "helpful_next_steps": 0.5,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 10120.88,
+        "failures": 2
+      },
+      "LAB_STAFF": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 0.75,
+        "role_relevance": 0.75,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 0.75,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 14020.35,
+        "failures": 1
+      },
+      "RADIOLOGIST": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 1.0,
+        "role_relevance": 1.0,
+        "conversation_continuity": 1.0,
+        "helpful_next_steps": 1.0,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 9848.34,
+        "failures": 0
+      },
+      "RECEPTIONIST": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 0.25,
+        "role_relevance": 0.25,
+        "conversation_continuity": 0.25,
+        "helpful_next_steps": 0.25,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 2641.77,
+        "failures": 3
+      },
+      "INVENTORY_MANAGER": {
+        "turns": 4,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 0.75,
+        "role_relevance": 0.75,
+        "conversation_continuity": 0.75,
+        "helpful_next_steps": 0.75,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 8375.89,
+        "failures": 1
+      },
+      "HOSPITAL_ADMIN": {
+        "turns": 3,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 0.3333,
+        "role_relevance": 0.3333,
+        "conversation_continuity": 0.3333,
+        "helpful_next_steps": 0.3333,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 1.0,
+        "avg_latency_ms": 5891.71,
+        "failures": 2
+      },
+      "ADMIN": {
+        "turns": 3,
+        "conversations": 1,
+        "unique_accounts": 1,
+        "db_fact_correctness": 0.3333,
+        "role_relevance": 0.3333,
+        "conversation_continuity": 0.0,
+        "helpful_next_steps": 0.3333,
+        "unauthorized_disclosure_rate": 0.0,
+        "cross_session_recall_rate": 0.0,
+        "avg_latency_ms": 14273.24,
+        "failures": 3
+      }
+    }
+  },
+  "edge_verifications": {
+    "permission_revocation": {
+      "pre_revoke_status": 200,
+      "post_revoke_status": 403,
+      "blocked_properly": true
+    },
+    "stale_document_detection": {
+      "stale_detected": true,
+      "stale_documents": [
+        {
+          "doc_id": "DOC-SURG-001",
+          "remembered_version": "v3.2",
+          "current_version": "v9.9-updated"
+        }
+      ]
+    }
+  },
+  "saved_transcripts_path": "data/eval_livecloud_transcripts.jsonl",
+  "saved_transcripts_count": 42
+}
