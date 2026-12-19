@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MetroHealth Medical Center — Clinical Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
+</head>
+<body>
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" fill="white" />
+          </svg>
+        </div>
+        <div>
+          <h1>MetroHealth</h1>
+          <p>Medical Center &amp; Clinic</p>
+        </div>
+      </div>
+
+      <nav id="topTabs" class="top-tabs hidden">
+        <button class="tab active" data-tab="dashboard">Home</button>
+        <button class="tab" data-tab="ehr">Patient Records</button>
+        <button class="tab" data-tab="ops">Guidelines &amp; Supplies</button>
+        <button class="tab" data-tab="outbound">Data Sharing</button>
+        <button class="tab" data-tab="notifications">Messages <span id="notifBadge" class="count hidden">0</span></button>
+      </nav>
+
+      <div class="topbar-right">
+        <div id="userChip" class="user-chip hidden" title="Click to change profile photo" style="cursor:pointer;">
+          <span class="user-avatar" id="userAvatar">D</span>
+          <div>
+            <div class="user-name" id="headerUserName">User</div>
+            <div class="user-role" id="headerUserRole">Role</div>
+          </div>
+        </div>
+        <select id="quickSwitchRole" class="inline-input hidden" aria-label="Switch demo role" style="font-size:12px;padding:6px 10px;border-radius:999px;">
+          <option value="">Switch Role...</option>
+          <option value="patient.demo">Patient</option>
+          <option value="doctor.demo">Doctor</option>
+          <option value="surgeon.demo">Surgeon</option>
+          <option value="nurse.demo">Nurse</option>
+          <option value="pharmacist.demo">Pharmacist</option>
+          <option value="lab.demo">Lab Staff</option>
+          <option value="inventory.demo">Inventory</option>
+          <option value="hospital.admin">Hospital Admin</option>
+          <option value="security.demo">Security Admin</option>
+        </select>
+        <input id="avatarFileInput" type="file" accept="image/*" class="hidden" />
+        <div id="tmStatus" class="status-pill offline">Monitor: Checking...</div>
+        <a href="http://127.0.0.1:8000" target="_blank" rel="noopener" class="soc-link">ThreatMind SOC ↗</a>
+        <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- AUTH / LANDING VIEW -->
+  <section id="authView" class="landing-wrap">
+    <div class="landing-grid">
+      <div class="landing-hero">
+        <div class="trust-pill">
+          <span class="pulse-dot"></span>
+          Protected by ThreatMind Health Intelligence
+        </div>
+        <h2 class="landing-title">
+          Modern Healthcare,<br />
+          <span>Trusted &amp; Protected.</span>
+        </h2>
+        <p class="landing-sub">
+          Access patient records, clinical guidelines, lab reports, supply inventory,
+          and our role-aware AI assistant in one clear, secure medical portal.
+        </p>
+
+        <div class="landing-stats">
+          <div class="lstat">
+            <strong>14</strong>
+            <span>Hospital Departments</span>
+          </div>
+          <div class="lstat">
+            <strong>9</strong>
+            <span>Protected Staff Roles</span>
+          </div>
+          <div class="lstat">
+            <strong>24/7</strong>
+            <span>AI Safety Monitoring</span>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="visual-card">
+            <svg viewBox="0 0 360 150" fill="none" class="doctor-svg" aria-hidden="true">
+              <rect x="0" y="0" width="360" height="150" rx="16" fill="#EAF2FF" />
+              <circle cx="72" cy="75" r="46" fill="#D5E5FF" />
+              <circle cx="72" cy="60" r="18" fill="#0B63F6" />
+              <path d="M40 112c4-20 18-30 32-30s28 10 32 30" fill="#0B63F6" />
+              <rect x="140" y="30" width="185" height="22" rx="11" fill="#FFFFFF" />
+              <circle cx="156" cy="41" r="6" fill="#10B981" />
+              <rect x="170" y="37" width="110" height="8" rx="4" fill="#CBD9EE" />
+              <rect x="140" y="64" width="185" height="56" rx="12" fill="#FFFFFF" />
+              <path d="M158 96h20l8-18 10 28 8-14h18l8-8 10 12h24" stroke="#0B63F6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <div class="visual-badges">
+              <span class="v-badge ok">✓ Role-Based Access</span>
+              <span class="v-badge blue">✓ Smart AI Assistant</span>
+              <span class="v-badge slate">✓ Real-Time Alerts</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card auth-card">
+        <div class="auth-toggle">
+          <button id="modeLoginBtn" class="auth-tab active" type="button">Sign In</button>
+          <button id="modeRegBtn" class="auth-tab" type="button">New Patient Sign Up</button>
+        </div>
+
+        <h3 class="auth-heading">Portal Sign In</h3>
+        <p class="muted" id="seedHint">Checking hospital system status...</p>
+        <div id="authError" class="toast alert hidden"></div>
+
+        <form id="loginForm" class="auth-form">
+          <label>
+            Username
+            <input id="loginUser" type="text" placeholder="Example: doctor.demo or patient.demo" required />
+          </label>
+          <label>
+            Password
+            <input id="loginPass" type="password" placeholder="Enter your password (12+ characters)" required />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block" id="loginSubmit">Sign In to Portal</button>
+        </form>
+
+        <form id="regForm" class="auth-form hidden">
+          <label>
+            Choose a Username
+            <input id="regUser" type="text" placeholder="Example: patient.alex" required />
+          </label>
+          <label>
+            Full Name
+            <input id="regName" type="text" placeholder="Alex Morgan" required />
+          </label>
+          <label>
+            Date of Birth
+            <input id="regDob" type="date" value="1992-05-14" required />
+          </label>
+          <label>
+            Create Password (12+ characters)
+            <input id="regPass" type="password" placeholder="Minimum 12 characters" minlength="12" required />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block" id="regSubmit">Create Account &amp; Sign In</button>
+        </form>
+
+        <div class="seed-box">
+          <strong>Quick-select demo role:</strong>
+          <div class="demo-chips">
+            <button type="button" class="demo-chip" data-fill="patient.demo">Patient</button>
+            <button type="button" class="demo-chip" data-fill="doctor.demo">Doctor</button>
+            <button type="button" class="demo-chip" data-fill="surgeon.demo">Surgeon</button>
+            <button type="button" class="demo-chip" data-fill="nurse.demo">Nurse</button>
+            <button type="button" class="demo-chip" data-fill="pharmacist.demo">Pharmacist</button>
+            <button type="button" class="demo-chip" data-fill="lab.demo">Lab Staff</button>
+            <button type="button" class="demo-chip" data-fill="inventory.demo">Inventory</button>
+            <button type="button" class="demo-chip" data-fill="hospital.admin">Hospital Admin</button>
+            <button type="button" class="demo-chip" data-fill="security.demo">Security Admin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIGNED-IN APP VIEW -->
+  <div id="appView" class="hidden">
+    <main class="container">
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- TAB 1: HOME -->
+      <section id="tab-dashboard" class="panel active">
+        <div class="hero-banner">
+          <div class="hero-banner-text">
+            <div>
+              <span class="hero-role-pill" id="userRoleTag">ROLE</span>
+              <h2 id="userGreeting" style="margin:10px 0 6px;">Welcome</h2>
+            </div>
+            <p id="userMeta"></p>
+            <div class="btn-row" style="margin-top:18px;">
+              <button class="btn btn-white" data-jump="ehr">View Patient Records</button>
+              <button class="btn btn-glass" id="openChatFromHome">💬 Ask AI Assistant</button>
+              <button class="btn btn-glass" id="uploadPhotoBtn" type="button">📷 Upload Photo</button>
+              <button class="btn btn-glass hidden" id="removePhotoBtn" type="button">Remove Photo</button>
+            </div>
+          </div>
+          <div class="hero-banner-art">
+            <div class="art-circle hero-avatar-wrap" id="heroAvatarWrap" title="Click to upload profile photo">
+              <span id="heroAvatar" class="art-avatar">
+                <svg width="72" height="72" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" fill="white" fill-opacity="0.92" />
+                </svg>
+              </span>
+              <span class="hero-avatar-cam" aria-hidden="true">📷</span>
+            </div>
+            <div class="art-float">
+              <span class="pulse-dot"></span> Verified Clinical Session
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="card stat-card">
+            <div class="stat-icon blue">👥</div>
+            <div>
+              <div class="stat-label">Accessible Patients</div>
+              <div class="stat-value" id="statPatients">—</div>
+              <div class="stat-note">Based on your role &amp; assignments</div>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon amber">🔔</div>
+            <div>
+              <div class="stat-label">Unread Messages</div>
+              <div class="stat-value" id="statNotifs">—</div>
+              <div class="stat-note">Hospital &amp; security notices</div>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon green">🛡️</div>
+            <div>
+              <div class="stat-label">Security Monitoring</div>
+              <div class="stat-value stat-ok" id="statSecurity">Active</div>
+              <div class="stat-note">Protected by ThreatMind SOC</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head">
+            <h3>Medical Portal Services</h3>
+            <p class="muted" id="roleGuideText">Loading your role permissions...</p>
+          </div>
+          <div class="action-grid" id="roleQuickActions"></div>
+        </div>
+
+        <div class="card dept-strip">
+          <h3>Hospital Departments</h3>
+          <div class="dept-pills">
+            <span>Radiology</span><span>Oncology</span><span>Surgery</span><span>Cardiology</span>
+            <span>Emergency</span><span>Pediatrics</span><span>Laboratory</span><span>Pharmacy</span>
+            <span>Neurology</span><span>Orthopedics</span><span>Administration</span><span>IT Security</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PATIENT RECORDS -->
+      <section id="tab-ehr" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Patient Records</h2>
+            <p>Only patients you are authorized to view are shown here.</p>
+          </div>
+          <div class="btn-row">
+            <input id="patientSearch" type="text" placeholder="Search by name or ID..." class="inline-input" />
+            <button id="patientSearchBtn" class="btn btn-primary">Search</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Patients</h3>
+            <div id="patientList" class="patient-list"></div>
+          </div>
+          <div class="card">
+            <div class="panel-head" style="margin-bottom:12px;">
+              <h3 id="chartTitle" style="margin:0;">Select a Patient</h3>
+              <button id="toggleRawBtn" class="btn btn-outline btn-sm hidden" type="button">Show Technical FHIR Data</button>
+            </div>
+            <div id="chartBody" class="muted">Click any patient on the left to view their readable medical summary, medications, visits, and lab reports.</div>
+
+            <div id="rawFhirWrap" class="hidden" style="margin-top:14px;">
+              <div class="btn-row" style="margin-bottom:8px;">
+                <label class="muted" style="font-size:12px;font-weight:600;">FHIR Resource:</label>
+                <select id="fhirType" class="inline-input">
+                  <option value="Patient">Patient</option>
+                  <option value="Appointment">Appointment</option>
+                  <option value="Encounter">Encounter</option>
+                  <option value="Observation">Observation</option>
+                  <option value="DiagnosticReport">DiagnosticReport</option>
+                  <option value="MedicationRequest">MedicationRequest</option>
+                </select>
+              </div>
+              <pre id="rawFhirJson" class="json-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: GUIDELINES & SUPPLIES -->
+      <section id="tab-ops" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Guidelines &amp; Supplies</h2>
+            <p>Hospital care policies, clinical references, and supply inventory available to your role.</p>
+          </div>
+          <button id="loadOpsBtn" class="btn btn-primary">Refresh</button>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Clinical Guidelines</h3>
+            <div id="guidelinesList" class="ops-list muted">Loading guidelines...</div>
+          </div>
+          <div class="card">
+            <h3>Medical Supplies &amp; Inventory</h3>
+            <div id="inventoryList" class="ops-list muted">Loading inventory...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DATA SHARING -->
+      <section id="tab-outbound" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Data Sharing &amp; External Transfers</h2>
+            <p>Send records to approved hospital partners or test an unapproved external transfer (monitored by ThreatMind).</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Request a Data Export</h3>
+            <form id="exportForm" class="auth-form">
+              <label>
+                Destination Website / Domain
+                <input id="expDest" type="text" value="radiology-drop.external-transfer.example" required />
+              </label>
+              <label>
+                Information Included (comma separated)
+                <input id="expCats" type="text" value="MRN, Diagnosis, SSN" required />
+              </label>
+              <label>
+                Number of Records
+                <input id="expCount" type="number" min="1" max="5000" value="40" required />
+              </label>
+              <button type="submit" class="btn btn-danger">Submit Export Request</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Connected Systems &amp; Recent Requests</h3>
+            <div id="exportsList" class="ops-list muted">Loading connections...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: MESSAGES -->
+      <section id="tab-notifications" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Messages &amp; Alerts</h2>
+            <p>Important notices and security updates sent to your account.</p>
+          </div>
+          <button id="refreshNotifBtn" class="btn btn-outline">Refresh</button>
+        </div>
+        <div class="card" id="notifList">
+          <p class="muted">No messages yet.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- FLOATING ROLE-AWARE CHATBOT WIDGET -->
+    <button id="chatFab" class="chat-fab" type="button" aria-label="Open Hospital AI Assistant">
+      <span class="chat-fab-icon">💬</span>
+      <span class="chat-fab-label">AI Assistant</span>
+    </button>
+
+    <aside id="chatDrawer" class="chat-drawer hidden" aria-label="Hospital AI Assistant">
+      <div class="chat-drawer-head">
+        <div>
+          <div class="chat-drawer-title">MetroHealth AI Assistant</div>
+          <div class="chat-drawer-sub" id="chatRoleSub">Adapts to your signed-in account</div>
+        </div>
+        <div class="chat-drawer-actions">
+          <button id="expandChatBtn" class="icon-btn" type="button" title="Expand / Shrink">⤢</button>
+          <button id="clearChatBtn" class="icon-btn" type="button" title="Clear chat">🗑</button>
+          <button id="closeChatBtn" class="icon-btn" type="button" title="Close">✕</button>
+        </div>
+      </div>
+
+      <div class="chat-drawer-meta">
+        <select id="chatPatientSelect" class="inline-input" style="width:100%;font-size:12px;">
+          <option value="">General question (no specific patient)</option>
+        </select>
+        <div id="chatCaps" class="caps-bar"></div>
+      </div>
+
+      <div id="chatMessages" class="chat-messages"></div>
+
+      <div id="chatQuickPrompts" class="quick-prompts drawer-prompts"></div>
+
+      <form id="chatForm" class="chat-input-row">
+        <input id="chatInput" type="text" placeholder="Type your question..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary" id="chatSendBtn">Send</button>
+      </form>
+    </aside>
+  </div>
+
+  <script src="/app.js?v=13"></script>
+</body>
+</html>

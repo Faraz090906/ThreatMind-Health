@@ -30,9 +30,9 @@ mimetypes.add_type("text/css", ".css")
 
 load_dotenv(override=True)
 
-from backend.hospital_chat import answer_hospital_question
+from hospital_app.backend.hospital_chat import answer_hospital_question
 from backend.security_correlation import OBSERVABILITY, correlate_cross_surface_events
-from backend.hospital_schemas import (
+from hospital_app.backend.hospital_schemas import (
     AcknowledgeNotificationRequest,
     AssignPatientRequest,
     ConsultationRequest,
@@ -51,7 +51,7 @@ from backend.hospital_schemas import (
     SymptomSubmitRequest,
     UpdateStaffRoleRequest,
 )
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_service import HospitalService
 from backend.service import (
     AlertNotFoundError,
     InvalidAlertError,
@@ -791,7 +791,7 @@ async def hospital_soc_chat_metrics(request: Request) -> JSONResponse:
 async def hospital_chat_capabilities(request: Request) -> JSONResponse:
     """Return server-enforced chatbot scopes plus automatic role-aware welcome greeting."""
     try:
-        from backend.hospital_tools import build_suggested_followups
+        from hospital_app.backend.hospital_tools import build_suggested_followups
 
         token = _extract_bearer_token(request)
 

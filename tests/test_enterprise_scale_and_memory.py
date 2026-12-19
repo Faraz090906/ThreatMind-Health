@@ -8,8 +8,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from backend import api as api_module
-from backend.hospital_runtime import seed_hospital_demo
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_runtime import seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService
 from backend.schemas import Alert, AnalystVerdict, Surface, VerdictType, utc_now
 from backend.service import ThreatMindService
 from backend.storage import Storage
@@ -203,7 +203,7 @@ def test_enterprise_1000_patient_seeder_integrity_and_latency(tmp_path):
 
 def test_chatbot_intent_filtered_sources_no_clutter(tmp_path):
     """Verify focused patient queries return ONLY the requested chart section (zero clutter)."""
-    from backend.hospital_chat import answer_hospital_question
+    from hospital_app.backend.hospital_chat import answer_hospital_question
 
     db_path = tmp_path / "chat_filter.db"
     soc = ThreatMindService(db_path=str(db_path), groq_api_key="", hindsight_api_key="")

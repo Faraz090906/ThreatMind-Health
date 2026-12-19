@@ -5,8 +5,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from backend import api as api_module
-from backend.hospital_runtime import seed_hospital_demo
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_runtime import seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService
 from backend.service import ThreatMindService
 
 
@@ -211,7 +211,7 @@ def test_clarification_and_lost_assignment_revokes_old_chat_turns(full_env):
 
 
 def test_vast_catalog_and_100_case_evaluation_integrity():
-    from backend.hospital_catalog_builder import load_or_create_catalog
+    from hospital_app.backend.hospital_catalog_builder import load_or_create_catalog
     from eval_100 import run_full_100_evaluation
 
     catalog = load_or_create_catalog()

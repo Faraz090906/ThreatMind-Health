@@ -15,15 +15,15 @@ import pytest
 from starlette.testclient import TestClient
 
 from backend import api as api_module
-from backend.hospital_chat import answer_hospital_question
-from backend.hospital_runtime import seed_hospital_demo
-from backend.hospital_service import HospitalService, MEMORY_SCOPES
-from backend.hospital_tools import build_role_tools, enforce_output_dlp, execute_role_tool, get_allowed_tool_names
+from hospital_app.backend.hospital_chat import answer_hospital_question
+from hospital_app.backend.hospital_runtime import seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService, MEMORY_SCOPES
+from hospital_app.backend.hospital_tools import build_role_tools, enforce_output_dlp, execute_role_tool, get_allowed_tool_names
 from backend.privacy_gateway import DataClassification, OutboundPrivacyGateway, sanitize_untrusted_content
 from backend.schemas import Alert, Surface
 from backend.security_correlation import OBSERVABILITY, correlate_cross_surface_events, select_adaptive_recall_budget
 from backend.service import ThreatMindService
-from backend.workflow_engine import evaluate_role_workflow
+from hospital_app.backend.workflow_engine import evaluate_role_workflow
 
 
 def _auth(token: str) -> dict[str, str]:

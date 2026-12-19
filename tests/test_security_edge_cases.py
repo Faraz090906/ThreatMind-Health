@@ -22,14 +22,14 @@ from starlette.testclient import TestClient
 
 from agent import ThreatMindAgent
 from backend import api as api_module
-from backend.hospital_chat import (
+from hospital_app.backend.hospital_chat import (
     answer_hospital_question,
     detect_prompt_injection_signals,
     extract_patient_references,
     sanitize_untrusted_text,
 )
-from backend.hospital_runtime import seed_hospital_demo
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_runtime import seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService
 from backend.rules import APPROVED_DOMAINS, run_deterministic_checks
 from backend.schemas import Alert, AnalystVerdict, Surface, VerdictType
 from backend.service import ThreatMindService
@@ -741,7 +741,7 @@ def test_perimeter_security_blocks_disallowed_tools_unauthorized_args_and_output
       3. Post-generation Output DLP scrubs leaked secrets & unauthorized patient IDs + logs to SOC.
     """
     import groq as groq_mod
-    from backend.hospital_tools import build_role_tools, execute_role_tool
+    from hospital_app.backend.hospital_tools import build_role_tools, execute_role_tool
 
     hospital: HospitalService = security_env["hospital"]
     ids = security_env["ids"]

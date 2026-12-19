@@ -28,9 +28,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.hospital_chat import answer_hospital_question
-from backend.hospital_runtime import seed_hospital_demo
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_chat import answer_hospital_question
+from hospital_app.backend.hospital_runtime import seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService
 from backend.service import ThreatMindService
 
 

@@ -570,7 +570,7 @@ class HospitalService:
 
     def _seed_defaults_if_empty(self, db: sqlite3.Connection) -> None:
         """Populate departments, integrations, guidelines, 24 approved documents, and 42 inventory items from data/hospital_catalog.json."""
-        from backend.hospital_catalog_builder import load_or_create_catalog
+        from hospital_app.backend.hospital_catalog_builder import load_or_create_catalog
 
         catalog = load_or_create_catalog()
         now = utc_now().isoformat()

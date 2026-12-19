@@ -22,8 +22,8 @@ from getpass import getpass
 from pathlib import Path
 from typing import Any
 
-from backend.hospital_runtime import create_hospital_backend, seed_hospital_demo
-from backend.hospital_service import HospitalService, _password_hash
+from hospital_app.backend.hospital_runtime import create_hospital_backend, seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService, _password_hash
 from backend.schemas import utc_now
 from backend.storage import DEFAULT_DB_PATH
 

@@ -195,9 +195,9 @@ export function HospitalPortalPage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border border-[#B7FF35]/20 bg-[#0B1009] p-6 space-y-4">
-        <h2 className="text-lg font-bold text-[#F5F7EF]">Hospital Platform & Chatbot Login</h2>
-        <p className="text-xs text-[#929B88]">
+      <div className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#0D0E17] p-6 space-y-4">
+        <h2 className="text-lg font-bold text-[#F5F7FA]">Hospital Platform & Chatbot Login</h2>
+        <p className="text-xs text-[#94A3B8]">
           Seeded accounts: <code>patient.demo</code>, <code>patient.other</code>, <code>doctor.demo</code>,{' '}
           <code>surgeon.demo</code>, <code>nurse.demo</code>, <code>pharmacist.demo</code>, <code>lab.demo</code>,{' '}
           <code>inventory.demo</code>, <code>hospital.admin</code>, <code>security.demo</code>.
@@ -206,14 +206,14 @@ export function HospitalPortalPage() {
           <button
             type="button"
             onClick={() => setAuthMode('login')}
-            className={`rounded-lg px-3 py-1.5 ${authMode === 'login' ? 'bg-[#B7FF35] text-[#050805] font-semibold' : 'border border-white/15'}`}
+            className={`rounded-lg px-3 py-1.5 ${authMode === 'login' ? 'bg-[#FCEE0A] text-[#07070B] font-semibold' : 'border border-white/15'}`}
           >
             Sign In
           </button>
           <button
             type="button"
             onClick={() => setAuthMode('register')}
-            className={`rounded-lg px-3 py-1.5 ${authMode === 'register' ? 'bg-[#B7FF35] text-[#050805] font-semibold' : 'border border-white/15'}`}
+            className={`rounded-lg px-3 py-1.5 ${authMode === 'register' ? 'bg-[#FCEE0A] text-[#07070B] font-semibold' : 'border border-white/15'}`}
           >
             Register Patient
           </button>
@@ -246,7 +246,7 @@ export function HospitalPortalPage() {
           <button
             type="submit"
             disabled={authBusy}
-            className="w-full rounded-lg bg-[#B7FF35] px-4 py-2 text-sm font-bold text-[#050805] disabled:opacity-50"
+            className="w-full rounded-lg bg-[#FCEE0A] px-4 py-2 text-sm font-bold text-[#07070B] disabled:opacity-50"
           >
             {authBusy ? 'Authenticating...' : authMode === 'login' ? 'Log In' : 'Register & Log In'}
           </button>
@@ -257,12 +257,12 @@ export function HospitalPortalPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B7FF35]/20 bg-[#0B1009] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0D0E17] p-4">
         <div className="text-xs space-y-1">
-          <div className="text-sm font-bold text-[#F5F7EF]">
-            {user.username} <span className="ml-2 rounded bg-[#B7FF35]/20 px-2 py-0.5 text-[#B7FF35]">{user.role}</span>
+          <div className="text-sm font-bold text-[#F5F7FA]">
+            {user.username} <span className="ml-2 rounded bg-[#FCEE0A]/20 px-2 py-0.5 text-[#FCEE0A]">{user.role}</span>
           </div>
-          <div className="text-[#929B88]">
+          <div className="text-[#94A3B8]">
             Department: {user.department} · Accessible patients: {patients.length}
           </div>
         </div>
@@ -276,7 +276,7 @@ export function HospitalPortalPage() {
                 if (t === 'inventory') void loadInventory(false);
                 if (t === 'ops') void loadOpsAndSoc();
               }}
-              className={`rounded-lg px-3 py-1.5 uppercase ${tab === t ? 'bg-[#B7FF35] text-[#050805] font-bold' : 'border border-white/15'}`}
+              className={`rounded-lg px-3 py-1.5 uppercase ${tab === t ? 'bg-[#FCEE0A] text-[#07070B] font-bold' : 'border border-white/15'}`}
             >
               {t}
             </button>
@@ -287,8 +287,8 @@ export function HospitalPortalPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0B1009] px-4 py-2.5 text-xs">
-        <span className="text-[#929B88]">Target Patient (or blank for Guidelines/Inventory/Ops/SOC):</span>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0D0E17] px-4 py-2.5 text-xs">
+        <span className="text-[#94A3B8]">Target Patient (or blank for Guidelines/Inventory/Ops/SOC):</span>
         <select
           value={selectedPatient}
           onChange={(e) => setSelectedPatient(e.target.value)}
@@ -310,7 +310,7 @@ export function HospitalPortalPage() {
       </div>
 
       {tab === 'chat' && (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-4">
+        <div className="rounded-2xl border border-white/10 bg-[#0D0E17] p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-4">
               <label className="flex items-center gap-1.5">
@@ -343,7 +343,7 @@ export function HospitalPortalPage() {
             <button
               type="submit"
               disabled={chatBusy}
-              className="rounded-lg bg-[#B7FF35] px-4 py-2 text-sm font-bold text-[#050805] disabled:opacity-50"
+              className="rounded-lg bg-[#FCEE0A] px-4 py-2 text-sm font-bold text-[#07070B] disabled:opacity-50"
             >
               {chatBusy ? 'Thinking...' : 'Ask'}
             </button>
@@ -353,8 +353,8 @@ export function HospitalPortalPage() {
 
           <div className="space-y-3">
             {chatHistory.length === 0 && user && (
-              <div className="rounded-xl border border-[#B7FF35]/25 bg-black/30 p-3 text-xs space-y-2.5">
-                <div className="text-[#F5F7EF] whitespace-pre-wrap">
+              <div className="rounded-xl border border-[#FCEE0A]/25 bg-black/30 p-3 text-xs space-y-2.5">
+                <div className="text-[#F5F7FA] whitespace-pre-wrap">
                   {caps?.welcome_message ??
                     `Hello ${user.username}! I'm your ThreatMind Health assistant (${user.role}, ${user.department}). How may I help you today?`}
                 </div>
@@ -366,7 +366,7 @@ export function HospitalPortalPage() {
                         type="button"
                         disabled={chatBusy}
                         onClick={() => void sendQuestion(s)}
-                        className="rounded-lg border border-[#B7FF35]/40 bg-[#B7FF35]/10 px-2.5 py-1 text-[11px] text-[#B7FF35] hover:bg-[#B7FF35]/20 disabled:opacity-50"
+                        className="rounded-lg border border-[#FCEE0A]/40 bg-[#FCEE0A]/10 px-2.5 py-1 text-[11px] text-[#FCEE0A] hover:bg-[#FCEE0A]/20 disabled:opacity-50"
                       >
                         {s}
                       </button>
@@ -377,17 +377,17 @@ export function HospitalPortalPage() {
             )}
             {chatHistory.map((item, idx) => (
               <div key={idx} className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs space-y-2">
-                <div className="font-semibold text-[#B7FF35]">You: {item.q}</div>
-                <div className="text-[#929B88]">
+                <div className="font-semibold text-[#FCEE0A]">You: {item.q}</div>
+                <div className="text-[#94A3B8]">
                   Role: {item.res.role} · Scope: {item.res.scope} · Intent: {item.res.intent} · Provider: {item.res.provider} ({item.res.status})
                   {item.res.metrics && ` · ${item.res.metrics.latency_ms}ms · DB:${item.res.metrics.db_queries} · Groq:${item.res.metrics.groq_calls}`}
                 </div>
-                <div className="whitespace-pre-wrap text-[#F5F7EF]">
+                <div className="whitespace-pre-wrap text-[#F5F7FA]">
                   {item.res.answer ?? 'Provider unavailable (Groq not configured). Authorized database facts below remain available:'}
                 </div>
                 {item.res.recorded_facts?.length > 0 && (
                   <div className="rounded bg-white/5 p-2">
-                    <div className="font-semibold text-[#B7FF35]">Recorded Facts</div>
+                    <div className="font-semibold text-[#FCEE0A]">Recorded Facts</div>
                     <ul className="list-disc pl-4 space-y-0.5">
                       {item.res.recorded_facts.map((f, i) => <li key={i}>{f}</li>)}
                     </ul>
@@ -396,7 +396,7 @@ export function HospitalPortalPage() {
                 {item.res.sources?.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {item.res.sources.map((s, i) => (
-                      <span key={i} className="rounded border border-[#B7FF35]/30 px-2 py-0.5 text-[11px]">
+                      <span key={i} className="rounded border border-white/10 px-2 py-0.5 text-[11px]">
                         {s.type}: {s.id} ({s.title})
                       </span>
                     ))}
@@ -413,7 +413,7 @@ export function HospitalPortalPage() {
                         type="button"
                         disabled={chatBusy}
                         onClick={() => void sendQuestion(s)}
-                        className="rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-[#D7E0CC] hover:border-[#B7FF35]/40 hover:text-[#B7FF35] disabled:opacity-50"
+                        className="rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-[#CBD5E1] hover:border-[#FCEE0A]/40 hover:text-[#FCEE0A] disabled:opacity-50"
                       >
                         {s}
                       </button>
@@ -427,9 +427,9 @@ export function HospitalPortalPage() {
       )}
 
       {tab === 'ehr' && (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-3 text-xs">
+        <div className="rounded-2xl border border-white/10 bg-[#0D0E17] p-4 space-y-3 text-xs">
           <div className="flex flex-wrap gap-2">
-            <button onClick={loadChart} className="rounded-lg bg-[#B7FF35] px-3 py-1.5 font-bold text-[#050805]">
+            <button onClick={loadChart} className="rounded-lg bg-[#FCEE0A] px-3 py-1.5 font-bold text-[#07070B]">
               Load Patient Chart
             </button>
             <select
@@ -439,7 +439,7 @@ export function HospitalPortalPage() {
             >
               {FHIR_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <button onClick={loadFhir} className="rounded-lg border border-[#B7FF35]/40 px-3 py-1.5 text-[#B7FF35]">
+            <button onClick={loadFhir} className="rounded-lg border border-white/10 px-3 py-1.5 text-[#FCEE0A]">
               Fetch FHIR Resource
             </button>
           </div>
@@ -450,7 +450,7 @@ export function HospitalPortalPage() {
       )}
 
       {tab === 'docs' && (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-2 text-xs">
+        <div className="rounded-2xl border border-white/10 bg-[#0D0E17] p-4 space-y-2 text-xs">
           <div className="flex justify-between">
             <span className="font-semibold">Approved Hospital Documents ({docs.length})</span>
             <button onClick={loadDocs} className="rounded border border-white/15 px-2 py-1">Refresh</button>
@@ -458,10 +458,10 @@ export function HospitalPortalPage() {
           {panelError && <div className="text-red-400">{panelError}</div>}
           {docs.map((d, i) => (
             <div key={i} className="rounded-lg border border-white/10 bg-black/30 p-3 space-y-1">
-              <div className="font-bold text-[#B7FF35]">
+              <div className="font-bold text-[#FCEE0A]">
                 {String(d.doc_id)} · {String(d.title)} ({String(d.version)})
               </div>
-              <div className="text-[#929B88]">
+              <div className="text-[#94A3B8]">
                 {String(d.department)} · {String(d.classification)} · Review: {String(d.review_date)}
               </div>
               <div>{String(d.content)}</div>
@@ -471,7 +471,7 @@ export function HospitalPortalPage() {
       )}
 
       {tab === 'inventory' && (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-2 text-xs">
+        <div className="rounded-2xl border border-white/10 bg-[#0D0E17] p-4 space-y-2 text-xs">
           <div className="flex gap-2">
             <button onClick={() => loadInventory(false)} className="rounded border border-white/15 px-2.5 py-1">All Stock</button>
             <button onClick={() => loadInventory(true)} className="rounded border border-amber-400/40 px-2.5 py-1 text-amber-300">Low Stock Only</button>
@@ -482,7 +482,7 @@ export function HospitalPortalPage() {
       )}
 
       {tab === 'ops' && (
-        <div className="rounded-2xl border border-white/10 bg-[#0B1009] p-4 space-y-3 text-xs">
+        <div className="rounded-2xl border border-white/10 bg-[#0D0E17] p-4 space-y-3 text-xs">
           <button onClick={loadOpsAndSoc} className="rounded border border-white/15 px-2.5 py-1">Refresh Ops & SOC</button>
           {panelError && <div className="text-red-400">{panelError}</div>}
           {opsData && <pre className="max-h-72 overflow-auto rounded bg-black/50 p-3">{JSON.stringify(opsData, null, 2)}</pre>}

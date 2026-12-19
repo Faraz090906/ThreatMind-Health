@@ -22,14 +22,14 @@ import time
 from typing import Any
 from uuid import uuid4
 
-from backend.hospital_service import (
+from hospital_app.backend.hospital_service import (
     ADMIN_OPS_ROLES,
     CLINICAL_CHART_ROLES,
     HospitalService,
     INVENTORY_READ_ROLES,
     SECURITY_ADMIN_ROLES,
 )
-from backend.hospital_tools import (
+from hospital_app.backend.hospital_tools import (
     ALL_RECORD_SECTIONS,
     ASSIGNED_ROSTER_ROLES,
     PATIENT_REF_PATTERN,
@@ -49,7 +49,7 @@ from backend.security_correlation import (
     correlate_cross_surface_events,
     select_adaptive_recall_budget,
 )
-from backend.workflow_engine import evaluate_role_workflow
+from hospital_app.backend.workflow_engine import evaluate_role_workflow
 
 
 # Structural pre-inference attack cues (non-sensitive indicator tags ONLY are sent to SOC).

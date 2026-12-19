@@ -107,11 +107,11 @@ export function EvaluationPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <SectionLabel className="text-[#B7FF35]">AI Intelligence Lab</SectionLabel>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#F5F7EF]">
+          <SectionLabel className="text-[#FCEE0A]">AI Intelligence Lab</SectionLabel>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#F5F7FA]">
             Stateless vs. Hindsight Benchmark
           </h1>
-          <p className="mt-1 text-sm text-[#929B88]">
+          <p className="mt-1 text-sm text-[#94A3B8]">
             Empirical evaluation on balanced synthetic healthcare alerts with strict ground-truth isolation.
           </p>
         </div>
@@ -121,7 +121,7 @@ export function EvaluationPage() {
             <select
               value={selectedIdx}
               onChange={(e) => setSelectedIdx(Number(e.target.value))}
-              className="rounded-xl border border-[#B7FF35]/20 bg-[#0B1009] px-3.5 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-white/10 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#F5F7FA]"
             >
               {history.map((run, idx) => {
                 const liveTag = run.live_requested && run.groq_configured ? 'LIVE' : 'OFFLINE';
@@ -139,19 +139,19 @@ export function EvaluationPage() {
           <select
             value={sampleLimit}
             onChange={(e) => setSampleLimit(Number(e.target.value))}
-            className="rounded-xl border border-[#B7FF35]/20 bg-[#0B1009] px-3.5 py-2 text-xs text-[#F5F7EF]"
+            className="rounded-xl border border-white/10 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#F5F7FA]"
           >
             <option value={8}>8 alerts</option>
             <option value={16}>16 alerts</option>
             <option value={24}>24 alerts</option>
           </select>
 
-          <label className="flex items-center gap-2 rounded-xl border border-[#B7FF35]/20 bg-[#0B1009] px-3.5 py-2 text-xs text-[#E5FFB5]">
+          <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#00F0FF]">
             <input
               type="checkbox"
               checked={useLive}
               onChange={(e) => setUseLive(e.target.checked)}
-              className="accent-[#B7FF35]"
+              className="accent-[#FCEE0A]"
             />
             Use Live APIs
           </label>
@@ -172,14 +172,14 @@ export function EvaluationPage() {
       <GlassCard className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#B7FF35]" />
+            <ShieldCheck className="h-4 w-4 text-[#FCEE0A]" />
             <SectionLabel>Anti-Leakage & Evaluation Methodology</SectionLabel>
           </div>
           {active && (
             <span
               className={`rounded-full border px-3 py-0.5 text-[11px] font-bold ${
                 isLiveRun
-                  ? 'border-[#B7FF35]/40 bg-[#142000] text-[#B7FF35]'
+                  ? 'border-white/10 bg-[#1E1C07] text-[#FCEE0A]'
                   : 'border-[#FF8A3D]/40 bg-[#FF8A3D]/10 text-[#FFA35C]'
               }`}
             >
@@ -187,14 +187,14 @@ export function EvaluationPage() {
             </span>
           )}
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-[#929B88]">
-          Dataset: <strong className="text-[#F5F7EF]">{datasetTotal}</strong> synthetic alerts across{' '}
+        <p className="mt-2 text-xs leading-relaxed text-[#94A3B8]">
+          Dataset: <strong className="text-[#F5F7FA]">{datasetTotal}</strong> synthetic alerts across{' '}
           <code>CHATBOT_AI</code>, <code>EHR_DB</code>, <code>IAM</code>, and <code>OUTBOUND_API</code>.{' '}
           <code>Alert.for_llm()</code> strips <code>expected_label</code>, <code>expected_verdict</code>,{' '}
           <code>day</code>, and <code>attack_chain_id</code> before any prompt or Hindsight retention call.
         </p>
         {typeof active?.note === 'string' && (
-          <div className="mt-2.5 inline-block rounded-lg bg-[#142000] px-3 py-1 text-xs font-semibold text-[#B7FF35]">
+          <div className="mt-2.5 inline-block rounded-lg bg-[#1E1C07] px-3 py-1 text-xs font-semibold text-[#FCEE0A]">
             {active.note}
           </div>
         )}
@@ -205,20 +205,20 @@ export function EvaluationPage() {
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <GlassCard elevated className="p-6">
               <SectionLabel>Sample Size</SectionLabel>
-              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#F5F7EF]">
+              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#F5F7FA]">
                 {String(active.sample_size ?? stateless.total_evaluated ?? 0)}
               </div>
-              <div className="mt-1 text-xs text-[#929B88]">
+              <div className="mt-1 text-xs text-[#94A3B8]">
                 Seeds retained: {String(active.seed_count ?? 0)}
               </div>
             </GlassCard>
 
             <GlassCard elevated className="p-6">
               <SectionLabel>Evidence Consistency</SectionLabel>
-              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#B7FF35]">
+              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#FCEE0A]">
                 {consistency ? `${Math.round((consistency.pass_rate ?? 0) * 100)}%` : 'N/A'}
               </div>
-              <div className="mt-1 text-xs text-[#929B88]">
+              <div className="mt-1 text-xs text-[#94A3B8]">
                 {consistency
                   ? `${consistency.all_checks_passed}/${consistency.total_evaluated} grounded & advisory-safe`
                   : 'Run benchmark to compute'}
@@ -227,10 +227,10 @@ export function EvaluationPage() {
 
             <GlassCard elevated className="p-6">
               <SectionLabel>Memory Relevance</SectionLabel>
-              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#E5FFB5]">
+              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#00F0FF]">
                 {relevance?.hit_rate != null ? `${Math.round(relevance.hit_rate * 100)}%` : 'N/A'}
               </div>
-              <div className="mt-1 text-xs text-[#929B88]">
+              <div className="mt-1 text-xs text-[#94A3B8]">
                 {relevance
                   ? `${relevance.relevant_seed_recalled}/${relevance.chain_linked_alerts_evaluated} chain hits`
                   : 'Run benchmark to compute'}
@@ -239,10 +239,10 @@ export function EvaluationPage() {
 
             <GlassCard elevated className="p-6">
               <SectionLabel>Experimental MCS</SectionLabel>
-              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#B7FF35]">
+              <div className="mt-2 text-4xl font-extrabold tracking-tight text-[#FCEE0A]">
                 {mcs?.overall_mcs != null ? mcs.overall_mcs.toFixed(2) : 'N/A'}
               </div>
-              <div className="mt-1 text-[11px] text-[#929B88]">
+              <div className="mt-1 text-[11px] text-[#94A3B8]">
                 {mcs?.experimental_disclaimer || 'Run benchmark for MCS breakdown'}
               </div>
             </GlassCard>
@@ -250,27 +250,27 @@ export function EvaluationPage() {
 
           <GlassCard className="p-6">
             <div className="flex items-center gap-2">
-              <FlaskConical className="h-4 w-4 text-[#B7FF35]" />
+              <FlaskConical className="h-4 w-4 text-[#FCEE0A]" />
               <SectionLabel>Performance Comparison</SectionLabel>
             </div>
             <div className="mt-5 h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(183,255,53,0.08)" />
-                  <XAxis dataKey="metric" stroke="#929B88" fontSize={11} />
-                  <YAxis domain={[0, 1]} stroke="#929B88" fontSize={11} />
+                  <XAxis dataKey="metric" stroke="#94A3B8" fontSize={11} />
+                  <YAxis domain={[0, 1]} stroke="#94A3B8" fontSize={11} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0B1009',
+                      backgroundColor: '#0D0E17',
                       border: '1px solid rgba(183,255,53,0.3)',
                       borderRadius: '12px',
                       fontSize: '12px',
-                      color: '#F5F7EF',
+                      color: '#F5F7FA',
                     }}
                   />
                   <Legend />
-                  <Bar dataKey="Stateless" fill="#929B88" radius={[8, 8, 0, 0]} />
-                  <Bar dataKey="Hindsight" fill="#B7FF35" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="Stateless" fill="#94A3B8" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="Hindsight" fill="#FCEE0A" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -279,13 +279,13 @@ export function EvaluationPage() {
           {history.length > 0 && (
             <GlassCard className="p-6">
               <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-[#B7FF35]" />
+                <History className="h-4 w-4 text-[#FCEE0A]" />
                 <SectionLabel>Preserved Benchmark History ({history.length})</SectionLabel>
               </div>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#B7FF35]/15 text-[11px] uppercase text-[#929B88]">
+                    <tr className="border-b border-white/10 text-[11px] uppercase text-[#94A3B8]">
                       <th className="py-2 pr-3">Mode</th>
                       <th className="py-2 px-3">Sample</th>
                       <th className="py-2 px-3">Stateless Recall</th>
@@ -294,7 +294,7 @@ export function EvaluationPage() {
                       <th className="py-2 pl-3">MCS</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#B7FF35]/8">
+                  <tbody className="divide-y divide-white/8">
                     {history.map((run, idx) => {
                       const st = (run.stateless as Record<string, unknown>) || {};
                       const hs = (run.hindsight as Record<string, unknown>) || {};
@@ -305,25 +305,25 @@ export function EvaluationPage() {
                           key={idx}
                           onClick={() => setSelectedIdx(idx)}
                           className={`cursor-pointer transition-colors ${
-                            selectedIdx === idx ? 'bg-[#142000]/70' : 'hover:bg-[#142000]/30'
+                            selectedIdx === idx ? 'bg-[#1E1C07]/70' : 'hover:bg-[#1E1C07]/30'
                           }`}
                         >
-                          <td className="py-2.5 pr-3 font-semibold text-[#B7FF35]">
+                          <td className="py-2.5 pr-3 font-semibold text-[#FCEE0A]">
                             {live ? 'LIVE' : 'OFFLINE'}
                           </td>
-                          <td className="py-2.5 px-3 text-[#F5F7EF]">
+                          <td className="py-2.5 px-3 text-[#F5F7FA]">
                             {String(run.sample_size ?? st.total_evaluated ?? 0)}
                           </td>
-                          <td className="py-2.5 px-3 text-[#929B88]">
+                          <td className="py-2.5 px-3 text-[#94A3B8]">
                             {Number(st.recall ?? st.detection_rate ?? 0).toFixed(2)}
                           </td>
-                          <td className="py-2.5 px-3 font-semibold text-[#E5FFB5]">
+                          <td className="py-2.5 px-3 font-semibold text-[#00F0FF]">
                             {Number(hs.recall ?? hs.detection_rate ?? 0).toFixed(2)}
                           </td>
-                          <td className="py-2.5 px-3 text-[#929B88]">
+                          <td className="py-2.5 px-3 text-[#94A3B8]">
                             {Number(hs.false_positive_rate ?? 0).toFixed(2)}
                           </td>
-                          <td className="py-2.5 pl-3 font-semibold text-[#B7FF35]">
+                          <td className="py-2.5 pl-3 font-semibold text-[#FCEE0A]">
                             {rmcs.overall_mcs != null ? Number(rmcs.overall_mcs).toFixed(4) : '—'}
                           </td>
                         </tr>
@@ -341,7 +341,7 @@ export function EvaluationPage() {
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#B7FF35]/15 text-[11px] uppercase text-[#929B88]">
+                    <tr className="border-b border-white/10 text-[11px] uppercase text-[#94A3B8]">
                       <th className="py-2.5 pr-3">Alert ID</th>
                       <th className="py-2.5 px-3">Surface</th>
                       <th className="py-2.5 px-3">Expected</th>
@@ -350,15 +350,15 @@ export function EvaluationPage() {
                       <th className="py-2.5 pl-3">Recalled Seeds</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#B7FF35]/8">
+                  <tbody className="divide-y divide-white/8">
                     {cases.map((c) => (
                       <tr key={String(c.alert_id)}>
-                        <td className="py-3 pr-3 font-bold text-[#B7FF35]">{String(c.alert_id)}</td>
-                        <td className="py-3 px-3 text-[#929B88]">{String(c.surface)}</td>
-                        <td className="py-3 px-3 text-[#F5F7EF]">{String(c.label)}</td>
-                        <td className="py-3 px-3 text-[#929B88]">{String(c.stateless)}</td>
-                        <td className="py-3 px-3 font-semibold text-[#E5FFB5]">{String(c.hindsight)}</td>
-                        <td className="py-3 pl-3 text-[#929B88]">
+                        <td className="py-3 pr-3 font-bold text-[#FCEE0A]">{String(c.alert_id)}</td>
+                        <td className="py-3 px-3 text-[#94A3B8]">{String(c.surface)}</td>
+                        <td className="py-3 px-3 text-[#F5F7FA]">{String(c.label)}</td>
+                        <td className="py-3 px-3 text-[#94A3B8]">{String(c.stateless)}</td>
+                        <td className="py-3 px-3 font-semibold text-[#00F0FF]">{String(c.hindsight)}</td>
+                        <td className="py-3 pl-3 text-[#94A3B8]">
                           {Array.isArray(c.recalled_ids) && c.recalled_ids.length
                             ? c.recalled_ids.join(', ')
                             : '—'}

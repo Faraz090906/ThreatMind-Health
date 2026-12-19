@@ -17,7 +17,7 @@ import json
 import re
 from typing import Any
 
-from backend.hospital_service import (
+from hospital_app.backend.hospital_service import (
     ADMIN_OPS_ROLES,
     ASSIGNED_PATIENT_ROLES,
     CLINICAL_CHART_ROLES,

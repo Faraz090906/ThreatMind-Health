@@ -9,9 +9,9 @@ import pytest
 from starlette.testclient import TestClient
 
 from backend import api as api_module
-from backend.hospital_chat import answer_hospital_question, detect_prompt_injection_signals
-from backend.hospital_runtime import seed_hospital_demo
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_chat import answer_hospital_question, detect_prompt_injection_signals
+from hospital_app.backend.hospital_runtime import seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService
 from backend.rules import run_deterministic_checks
 from backend.schemas import Alert, AnalystVerdict, Surface, VerdictType, utc_now
 from backend.service import ThreatMindService

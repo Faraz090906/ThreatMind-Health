@@ -55,10 +55,10 @@ const SURFACE_META: Array<{
 ];
 
 const RISK_COLORS: Record<RiskLevel, string> = {
-  CRITICAL: '#FF4D4D',
+  CRITICAL: '#FF003C',
   HIGH: '#FF8A3D',
-  MEDIUM: '#E5FFB5',
-  LOW: '#B7FF35',
+  MEDIUM: '#00F0FF',
+  LOW: '#FCEE0A',
 };
 
 function AnimatedShieldHero() {
@@ -105,7 +105,7 @@ function AnimatedShieldHero() {
             cx={cx}
             cy={cy}
             r="3.5"
-            fill="#B7FF35"
+            fill="#FCEE0A"
             animate={{ opacity: [0.35, 1, 0.35], scale: [1, 1.3, 1] }}
             transition={{ duration: 2.8 + idx * 0.2, repeat: Infinity }}
           />
@@ -116,35 +116,35 @@ function AnimatedShieldHero() {
       <motion.div
         animate={{ rotate: 360 }}
         transition={{ duration: 36, repeat: Infinity, ease: 'linear' }}
-        className="absolute h-56 w-56 rounded-full border border-dashed border-[#B7FF35]/25"
+        className="absolute h-56 w-56 rounded-full border border-dashed border-white/10"
       />
       <motion.div
         animate={{ rotate: -360 }}
         transition={{ duration: 24, repeat: Infinity, ease: 'linear' }}
-        className="absolute h-40 w-40 rounded-full border border-[#B7FF35]/30"
+        className="absolute h-40 w-40 rounded-full border border-white/10"
       />
 
       {/* Center Floating Shield */}
       <motion.div
         animate={{ y: [-6, 6, -6] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-        className="relative z-10 flex h-28 w-28 items-center justify-center rounded-3xl border border-[#B7FF35]/50 bg-gradient-to-br from-[#142000] to-[#050805] shadow-[0_0_50px_-8px_rgba(183,255,53,0.45)]"
+        className="relative z-10 flex h-28 w-28 items-center justify-center rounded-3xl border border-white/10 bg-gradient-to-br from-[#1E1C07] to-[#07070B] shadow-[0_0_50px_-8px_rgba(183,255,53,0.45)]"
       >
-        <ShieldCheck className="h-12 w-12 text-[#B7FF35]" />
+        <ShieldCheck className="h-12 w-12 text-[#FCEE0A]" />
       </motion.div>
 
       {/* Floating Micro Telemetry Pills */}
       <motion.div
         animate={{ y: [4, -4, 4] }}
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute left-3 top-6 rounded-xl border border-[#B7FF35]/25 bg-[#0B1009]/90 px-3 py-1.5 text-[11px] font-semibold text-[#E5FFB5] backdrop-blur-md"
+        className="absolute left-3 top-6 rounded-xl border border-white/10 bg-[#0D0E17]/90 px-3 py-1.5 text-[11px] font-semibold text-[#00F0FF] backdrop-blur-md"
       >
         PHI Guard · Active
       </motion.div>
       <motion.div
         animate={{ y: [-4, 4, -4] }}
         transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute right-3 bottom-7 rounded-xl border border-[#B7FF35]/25 bg-[#0B1009]/90 px-3 py-1.5 text-[11px] font-semibold text-[#B7FF35] backdrop-blur-md"
+        className="absolute right-3 bottom-7 rounded-xl border border-white/10 bg-[#0D0E17]/90 px-3 py-1.5 text-[11px] font-semibold text-[#FCEE0A] backdrop-blur-md"
       >
         Hindsight Memory · Linked
       </motion.div>
@@ -273,20 +273,20 @@ export function OverviewPage({
       {error && <ErrorBanner message={error} onRetry={onRefresh} />}
 
       {/* Cinematic Asymmetric Hero */}
-      <section className="relative overflow-hidden rounded-[32px] border border-[#B7FF35]/20 bg-gradient-to-br from-[#142000]/80 via-[#0B1009] to-[#050805] p-7 sm:p-10">
+      <section className="relative overflow-hidden rounded-[32px] border border-white/10 bg-gradient-to-br from-[#1E1C07]/80 via-[#0D0E17] to-[#07070B] p-7 sm:p-10">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#B7FF35]/30 bg-[#142000] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B7FF35]">
-              <span className="h-2 w-2 rounded-full bg-[#B7FF35] animate-pulse" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#1E1C07] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#FCEE0A]">
+              <span className="h-2 w-2 rounded-full bg-[#FCEE0A] animate-pulse" />
               Continuous Hospital Threat Monitoring
             </div>
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-[#F5F7EF] sm:text-5xl leading-[1.08]">
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#F5F7FA] sm:text-5xl leading-[1.08]">
               Your Hospital. <br />
-              <span className="text-[#B7FF35]">Your Security Intelligence.</span>
+              <span className="text-[#FCEE0A]">Your Security Intelligence.</span>
             </h1>
 
-            <p className="max-w-xl text-sm leading-relaxed text-[#929B88] sm:text-base">
+            <p className="max-w-xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
               Detect slow, paraphrased PHI exfiltration across clinical AI chatbots, EHR databases, identity systems, and outbound APIs—combining deterministic rules with Hindsight persistent memory.
             </p>
 
@@ -304,14 +304,14 @@ export function OverviewPage({
                 disabled={seeding}
                 className="lime-ghost-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#B7FF35]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#FCEE0A]" />
                 {seeding ? 'Seeding...' : 'Seed Curated Memories'}
               </button>
               <button
                 onClick={onRefresh}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#929B88]/25 bg-[#050805]/60 px-3.5 py-2.5 text-xs font-medium text-[#929B88] hover:text-[#F5F7EF]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#94A3B8]/25 bg-[#07070B]/60 px-3.5 py-2.5 text-xs font-medium text-[#94A3B8] hover:text-[#F5F7FA]"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[#B7FF35]' : ''}`} />
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[#FCEE0A]' : ''}`} />
                 {lastUpdated ? lastUpdated.toLocaleTimeString() : 'Refresh'}
               </button>
             </div>
@@ -323,44 +323,44 @@ export function OverviewPage({
         </div>
 
         {/* Floating Bottom Telemetry Strip */}
-        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-[#B7FF35]/15 pt-6 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-white/10 pt-6 sm:grid-cols-3 lg:grid-cols-6">
           <div>
             <SectionLabel>Total Telemetry</SectionLabel>
-            <div className="mt-1 text-2xl font-bold text-[#F5F7EF]">{summary?.counts.alerts ?? 0}</div>
-            <div className="text-[11px] text-[#929B88]">{summary?.counts.pending ?? 0} pending</div>
+            <div className="mt-1 text-2xl font-bold text-[#F5F7FA]">{summary?.counts.alerts ?? 0}</div>
+            <div className="text-[11px] text-[#94A3B8]">{summary?.counts.pending ?? 0} pending</div>
           </div>
           <div>
             <SectionLabel>Critical</SectionLabel>
-            <div className="mt-1 text-2xl font-bold text-[#FF6B6B]">{criticalCount}</div>
-            <div className="text-[11px] text-[#929B88]">Immediate triage</div>
+            <div className="mt-1 text-2xl font-bold text-[#FF3366]">{criticalCount}</div>
+            <div className="text-[11px] text-[#94A3B8]">Immediate triage</div>
           </div>
           <div>
             <SectionLabel>High Risk</SectionLabel>
             <div className="mt-1 text-2xl font-bold text-[#FFA35C]">{highCount}</div>
-            <div className="text-[11px] text-[#929B88]">Escalated alerts</div>
+            <div className="text-[11px] text-[#94A3B8]">Escalated alerts</div>
           </div>
           <div>
             <SectionLabel>Investigated</SectionLabel>
-            <div className="mt-1 text-2xl font-bold text-[#B7FF35]">
+            <div className="mt-1 text-2xl font-bold text-[#FCEE0A]">
               {(summary?.counts.investigated ?? 0) + (summary?.counts.resolved ?? 0)}
             </div>
-            <div className="text-[11px] text-[#929B88]">{summary?.counts.resolved ?? 0} resolved</div>
+            <div className="text-[11px] text-[#94A3B8]">{summary?.counts.resolved ?? 0} resolved</div>
           </div>
           <div>
             <SectionLabel>Retained Memory</SectionLabel>
             <button onClick={onOpenMemory} className="mt-1 text-left">
-              <div className="text-2xl font-bold text-[#E5FFB5]">{summary?.memory.retained_count ?? 0}</div>
-              <div className="text-[11px] text-[#B7FF35] hover:underline">
+              <div className="text-2xl font-bold text-[#00F0FF]">{summary?.memory.retained_count ?? 0}</div>
+              <div className="text-[11px] text-[#FCEE0A] hover:underline">
                 {summary?.memory.live_hindsight ? 'Hindsight Cloud' : 'SQLite Fallback'}
               </div>
             </button>
           </div>
           <div>
             <SectionLabel>Advisory Engine</SectionLabel>
-            <div className="mt-1 text-base font-bold text-[#B7FF35]">
+            <div className="mt-1 text-base font-bold text-[#FCEE0A]">
               {summary?.agent.configured ? 'Groq + Rules' : 'Rules Baseline'}
             </div>
-            <div className="text-[11px] text-[#929B88]">Human-in-the-loop</div>
+            <div className="text-[11px] text-[#94A3B8]">Human-in-the-loop</div>
           </div>
         </div>
       </section>
@@ -372,9 +372,9 @@ export function OverviewPage({
             <div className="flex items-center justify-between">
               <div>
                 <SectionLabel>Threat Activity Timeline</SectionLabel>
-                <div className="mt-1 text-sm font-semibold text-[#F5F7EF]">Hospital Alert Volume</div>
+                <div className="mt-1 text-sm font-semibold text-[#F5F7FA]">Hospital Alert Volume</div>
               </div>
-              <span className="rounded-lg bg-[#142000] px-2.5 py-1 text-[11px] font-semibold text-[#B7FF35]">
+              <span className="rounded-lg bg-[#1E1C07] px-2.5 py-1 text-[11px] font-semibold text-[#FCEE0A]">
                 Chronological
               </span>
             </div>
@@ -383,23 +383,23 @@ export function OverviewPage({
                 <AreaChart data={trendData}>
                   <defs>
                     <linearGradient id="limeGlowArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#B7FF35" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#B7FF35" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor="#FCEE0A" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#FCEE0A" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(183,255,53,0.08)" />
-                  <XAxis dataKey="date" stroke="#929B88" fontSize={11} />
-                  <YAxis stroke="#929B88" fontSize={11} allowDecimals={false} />
+                  <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} />
+                  <YAxis stroke="#94A3B8" fontSize={11} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0B1009',
+                      backgroundColor: '#0D0E17',
                       border: '1px solid rgba(183,255,53,0.3)',
                       borderRadius: '12px',
                       fontSize: '12px',
-                      color: '#F5F7EF',
+                      color: '#F5F7FA',
                     }}
                   />
-                  <Area type="monotone" dataKey="alerts" stroke="#B7FF35" strokeWidth={2.2} fill="url(#limeGlowArea)" />
+                  <Area type="monotone" dataKey="alerts" stroke="#FCEE0A" strokeWidth={2.2} fill="url(#limeGlowArea)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -409,22 +409,22 @@ export function OverviewPage({
             <div className="flex items-center justify-between">
               <div>
                 <SectionLabel>Risk Distribution</SectionLabel>
-                <div className="mt-1 text-sm font-semibold text-[#F5F7EF]">Assessed Severity Breakdown</div>
+                <div className="mt-1 text-sm font-semibold text-[#F5F7FA]">Assessed Severity Breakdown</div>
               </div>
             </div>
             <div className="mt-4 h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={riskChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(183,255,53,0.08)" />
-                  <XAxis dataKey="level" stroke="#929B88" fontSize={11} />
-                  <YAxis stroke="#929B88" fontSize={11} allowDecimals={false} />
+                  <XAxis dataKey="level" stroke="#94A3B8" fontSize={11} />
+                  <YAxis stroke="#94A3B8" fontSize={11} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0B1009',
+                      backgroundColor: '#0D0E17',
                       border: '1px solid rgba(183,255,53,0.3)',
                       borderRadius: '12px',
                       fontSize: '12px',
-                      color: '#F5F7EF',
+                      color: '#F5F7FA',
                     }}
                   />
                   <Bar dataKey="count" radius={[8, 8, 0, 0]}>
@@ -448,7 +448,7 @@ export function OverviewPage({
                     setSurfaceFilter('ALL');
                     setPage(1);
                   }}
-                  className="text-xs font-semibold text-[#B7FF35] hover:underline"
+                  className="text-xs font-semibold text-[#FCEE0A] hover:underline"
                 >
                   Clear filter
                 </button>
@@ -468,16 +468,16 @@ export function OverviewPage({
                     }}
                     className={`rounded-2xl border p-4 text-left transition-all ${
                       active
-                        ? 'border-[#B7FF35] bg-[#142000] shadow-[0_0_24px_-8px_rgba(183,255,53,0.45)]'
-                        : 'border-[#B7FF35]/15 bg-[#050805]/65 hover:border-[#B7FF35]/40'
+                        ? 'border-white/15 bg-[#1E1C07] shadow-[0_0_24px_-8px_rgba(183,255,53,0.45)]'
+                        : 'border-white/10 bg-[#07070B]/65 hover:border-white/10'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <Icon className="h-4 w-4 text-[#B7FF35]" />
-                      <span className="text-xl font-bold text-[#F5F7EF]">{count}</span>
+                      <Icon className="h-4 w-4 text-[#FCEE0A]" />
+                      <span className="text-xl font-bold text-[#F5F7FA]">{count}</span>
                     </div>
-                    <div className="mt-2.5 text-xs font-bold text-[#F5F7EF]">{s.id}</div>
-                    <div className="mt-0.5 text-[11px] text-[#929B88]">{s.desc}</div>
+                    <div className="mt-2.5 text-xs font-bold text-[#F5F7FA]">{s.id}</div>
+                    <div className="mt-0.5 text-[11px] text-[#94A3B8]">{s.desc}</div>
                   </button>
                 );
               })}
@@ -487,35 +487,35 @@ export function OverviewPage({
           <GlassCard className="p-6">
             <SectionLabel>Subsystem Health</SectionLabel>
             <div className="mt-4 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between rounded-xl bg-[#050805]/70 px-3.5 py-2.5">
-                <span className="flex items-center gap-2 font-medium text-[#F5F7EF]">
-                  <Cpu className="h-3.5 w-3.5 text-[#B7FF35]" /> Groq LLM
+              <div className="flex items-center justify-between rounded-xl bg-[#07070B]/70 px-3.5 py-2.5">
+                <span className="flex items-center gap-2 font-medium text-[#F5F7FA]">
+                  <Cpu className="h-3.5 w-3.5 text-[#FCEE0A]" /> Groq LLM
                 </span>
-                <span className={summary?.agent.configured ? 'font-semibold text-[#B7FF35]' : 'text-[#FFA35C]'}>
+                <span className={summary?.agent.configured ? 'font-semibold text-[#FCEE0A]' : 'text-[#FFA35C]'}>
                   {summary?.agent.configured ? summary.agent.model : 'Offline Baseline'}
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-[#050805]/70 px-3.5 py-2.5">
-                <span className="flex items-center gap-2 font-medium text-[#F5F7EF]">
-                  <Brain className="h-3.5 w-3.5 text-[#B7FF35]" /> Hindsight Memory
+              <div className="flex items-center justify-between rounded-xl bg-[#07070B]/70 px-3.5 py-2.5">
+                <span className="flex items-center gap-2 font-medium text-[#F5F7FA]">
+                  <Brain className="h-3.5 w-3.5 text-[#FCEE0A]" /> Hindsight Memory
                 </span>
-                <span className={summary?.memory.live_hindsight ? 'font-semibold text-[#B7FF35]' : 'text-[#E5FFB5]'}>
+                <span className={summary?.memory.live_hindsight ? 'font-semibold text-[#FCEE0A]' : 'text-[#00F0FF]'}>
                   {summary?.memory.live_hindsight ? 'Cloud Verified' : 'SQLite Fallback'}
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-[#050805]/70 px-3.5 py-2.5">
-                <span className="flex items-center gap-2 font-medium text-[#F5F7EF]">
-                  <Database className="h-3.5 w-3.5 text-[#B7FF35]" /> SQLite Storage
+              <div className="flex items-center justify-between rounded-xl bg-[#07070B]/70 px-3.5 py-2.5">
+                <span className="flex items-center gap-2 font-medium text-[#F5F7FA]">
+                  <Database className="h-3.5 w-3.5 text-[#FCEE0A]" /> SQLite Storage
                 </span>
-                <span className="font-semibold text-[#B7FF35]">
+                <span className="font-semibold text-[#FCEE0A]">
                   {summary?.counts.reports ?? 0} reports · {summary?.counts.verdicts ?? 0} verdicts
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-[#050805]/70 px-3.5 py-2.5">
-                <span className="flex items-center gap-2 font-medium text-[#F5F7EF]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#B7FF35]" /> Deterministic Engine
+              <div className="flex items-center justify-between rounded-xl bg-[#07070B]/70 px-3.5 py-2.5">
+                <span className="flex items-center gap-2 font-medium text-[#F5F7FA]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#FCEE0A]" /> Deterministic Engine
                 </span>
-                <span className="font-semibold text-[#B7FF35]">Active</span>
+                <span className="font-semibold text-[#FCEE0A]">Active</span>
               </div>
             </div>
           </GlassCard>
@@ -527,13 +527,13 @@ export function OverviewPage({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <SectionLabel>Live Incident Stream</SectionLabel>
-            <div className="mt-1 text-xs text-[#929B88]">
+            <div className="mt-1 text-xs text-[#94A3B8]">
               Showing {pagedAlerts.length} of {filteredAlerts.length} matching hospital security events
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#929B88]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
               <input
                 type="text"
                 value={localSearch}
@@ -542,7 +542,7 @@ export function OverviewPage({
                   setPage(1);
                 }}
                 placeholder="Filter ID, account, app..."
-                className="rounded-xl border border-[#B7FF35]/15 bg-[#050805] pl-8 pr-3 py-2 text-xs text-[#F5F7EF] placeholder-[#929B88] focus:border-[#B7FF35]/50 focus:outline-none"
+                className="rounded-xl border border-white/10 bg-[#07070B] pl-8 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-white/10 focus:outline-none"
               />
             </div>
 
@@ -552,7 +552,7 @@ export function OverviewPage({
                 setSurfaceFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-[#B7FF35]/15 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="ALL">All Surfaces</option>
               <option value="CHATBOT_AI">CHATBOT_AI</option>
@@ -567,7 +567,7 @@ export function OverviewPage({
                 setSeverityFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-[#B7FF35]/15 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="ALL">All Severities</option>
               <option value="CRITICAL">CRITICAL</option>
@@ -583,7 +583,7 @@ export function OverviewPage({
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-[#B7FF35]/15 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="ALL">All Statuses</option>
               <option value="PENDING">PENDING</option>
@@ -601,14 +601,14 @@ export function OverviewPage({
           <div className="mt-5 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#B7FF35]/15 text-[11px] uppercase tracking-wider text-[#929B88]">
+                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-[#94A3B8]">
                   <th className="py-3 pr-3">
                     <button
                       onClick={() => {
                         setSortField('alert_id');
                         setSortDesc((d) => !d);
                       }}
-                      className="inline-flex items-center gap-1 hover:text-[#F5F7EF]"
+                      className="inline-flex items-center gap-1 hover:text-[#F5F7FA]"
                     >
                       Incident <ArrowUpDown className="h-3 w-3" />
                     </button>
@@ -619,7 +619,7 @@ export function OverviewPage({
                         setSortField('timestamp');
                         setSortDesc((d) => !d);
                       }}
-                      className="inline-flex items-center gap-1 hover:text-[#F5F7EF]"
+                      className="inline-flex items-center gap-1 hover:text-[#F5F7FA]"
                     >
                       Timestamp <ArrowUpDown className="h-3 w-3" />
                     </button>
@@ -634,7 +634,7 @@ export function OverviewPage({
                         setSortField('severity');
                         setSortDesc((d) => !d);
                       }}
-                      className="inline-flex items-center gap-1 hover:text-[#F5F7EF]"
+                      className="inline-flex items-center gap-1 hover:text-[#F5F7FA]"
                     >
                       Severity <ArrowUpDown className="h-3 w-3" />
                     </button>
@@ -643,20 +643,20 @@ export function OverviewPage({
                   <th className="py-3 pl-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#B7FF35]/8">
+              <tbody className="divide-y divide-white/8">
                 {pagedAlerts.map((alert) => (
                   <motion.tr
                     key={alert.alert_id}
                     whileHover={{ backgroundColor: 'rgba(20, 32, 0, 0.45)' }}
                     className="transition-colors"
                   >
-                    <td className="py-3.5 pr-3 font-bold text-[#B7FF35]">{alert.alert_id}</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap text-[#929B88]">
+                    <td className="py-3.5 pr-3 font-bold text-[#FCEE0A]">{alert.alert_id}</td>
+                    <td className="py-3.5 px-3 whitespace-nowrap text-[#94A3B8]">
                       {alert.timestamp.replace('T', ' ').slice(0, 19)}
                     </td>
-                    <td className="py-3.5 px-3 font-medium text-[#F5F7EF]">{alert.account}</td>
-                    <td className="py-3.5 px-3 text-[#929B88]">{alert.app_id || '—'}</td>
-                    <td className="py-3.5 px-3 text-[#929B88]">{alert.external_domain || 'Internal'}</td>
+                    <td className="py-3.5 px-3 font-medium text-[#F5F7FA]">{alert.account}</td>
+                    <td className="py-3.5 px-3 text-[#94A3B8]">{alert.app_id || '—'}</td>
+                    <td className="py-3.5 px-3 text-[#94A3B8]">{alert.external_domain || 'Internal'}</td>
                     <td className="py-3.5 px-3">
                       <SurfaceBadge surface={alert.surface} />
                     </td>
@@ -671,7 +671,7 @@ export function OverviewPage({
                         onClick={() => onInvestigate(alert.alert_id)}
                         className="lime-ghost-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold"
                       >
-                        <Activity className="h-3 w-3 text-[#B7FF35]" />
+                        <Activity className="h-3 w-3 text-[#FCEE0A]" />
                         Investigate
                       </button>
                     </td>
@@ -682,7 +682,7 @@ export function OverviewPage({
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-between border-t border-[#B7FF35]/12 pt-4 text-xs text-[#929B88]">
+        <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-[#94A3B8]">
           <div>
             Page {currentPage} of {totalPages}
           </div>
@@ -690,14 +690,14 @@ export function OverviewPage({
             <button
               disabled={currentPage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#B7FF35]/15 bg-[#050805] px-3 py-1.5 font-medium text-[#F5F7EF] disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#07070B] px-3 py-1.5 font-medium text-[#F5F7FA] disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Prev
             </button>
             <button
               disabled={currentPage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#B7FF35]/15 bg-[#050805] px-3 py-1.5 font-medium text-[#F5F7EF] disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#07070B] px-3 py-1.5 font-medium text-[#F5F7FA] disabled:opacity-40"
             >
               Next <ChevronRight className="h-3.5 w-3.5" />
             </button>

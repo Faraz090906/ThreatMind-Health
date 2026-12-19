@@ -18,6 +18,7 @@ failures are mirrored locally and labeled honestly as ``local_fallback``.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -1584,19 +1585,49 @@ class ThreatMindMemory:
                 self._stats["reflect_calls"] += 1
             self.configure_bank()
             try:
-                try:
-                    response = self._client.reflect(
-                        bank_id=self.bank_id,
-                        query=prompt,
-                        budget="mid",
-                        include_facts=True,
-                        apply_all_directives=True,
-                    )
-                except TypeError:
+                if Hindsight is not None and isinstance(self._client, Hindsight) and self.api_key:
+                    async def _run_reflect() -> Any:
+                        client = Hindsight(
+                            base_url=self.base_url,
+                            api_key=self.api_key,
+                            timeout=30.0,
+                            max_attempts=1,
+                        )
+                        try:
+                            try:
+                                return await client.areflect(
+                                    bank_id=self.bank_id,
+                                    query=prompt,
+                                    budget="mid",
+                                    include_facts=True,
+                                    apply_all_directives=True,
+                                )
+                            except TypeError:
+                                try:
+                                    return await client.areflect(
+                                        bank_id=self.bank_id, query=prompt, include_facts=True
+                                    )
+                                except TypeError:
+                                    return await client.areflect(bank_id=self.bank_id, query=prompt)
+                        finally:
+                            if hasattr(client, "aclose"):
+                                await client.aclose()
+
+                    response = asyncio.run(_run_reflect())
+                else:
                     try:
-                        response = self._client.reflect(bank_id=self.bank_id, query=prompt, include_facts=True)
+                        response = self._client.reflect(
+                            bank_id=self.bank_id,
+                            query=prompt,
+                            budget="mid",
+                            include_facts=True,
+                            apply_all_directives=True,
+                        )
                     except TypeError:
-                        response = self._client.reflect(bank_id=self.bank_id, query=prompt)
+                        try:
+                            response = self._client.reflect(bank_id=self.bank_id, query=prompt, include_facts=True)
+                        except TypeError:
+                            response = self._client.reflect(bank_id=self.bank_id, query=prompt)
                 self._cloud_verified = True
                 text = _value(response, "text", default=None)
                 if text is None and isinstance(response, dict):
