@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -34,13 +34,14 @@
       </nav>
 
       <div class="topbar-right">
-        <div id="userChip" class="user-chip hidden">
+        <div id="userChip" class="user-chip hidden" title="Click to change profile photo" style="cursor:pointer;">
           <span class="user-avatar" id="userAvatar">D</span>
           <div>
             <div class="user-name" id="headerUserName">User</div>
             <div class="user-role" id="headerUserRole">Role</div>
           </div>
         </div>
+        <input id="avatarFileInput" type="file" accept="image/*" class="hidden" />
         <div id="tmStatus" class="status-pill offline">Monitor: Checking...</div>
         <a href="http://127.0.0.1:8000" target="_blank" rel="noopener" class="soc-link">ThreatMind SOC ↗</a>
         <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Sign Out</button>
@@ -171,19 +172,26 @@
       <section id="tab-dashboard" class="panel active">
         <div class="hero-banner">
           <div class="hero-banner-text">
-            <span class="hero-role-pill" id="userRoleTag">ROLE</span>
-            <h2 id="userGreeting">Welcome</h2>
+            <div>
+              <span class="hero-role-pill" id="userRoleTag">ROLE</span>
+              <h2 id="userGreeting" style="margin:10px 0 6px;">Welcome</h2>
+            </div>
             <p id="userMeta"></p>
             <div class="btn-row" style="margin-top:18px;">
               <button class="btn btn-white" data-jump="ehr">View Patient Records</button>
               <button class="btn btn-glass" id="openChatFromHome">💬 Ask AI Assistant</button>
+              <button class="btn btn-glass" id="uploadPhotoBtn" type="button">📷 Upload Photo</button>
+              <button class="btn btn-glass hidden" id="removePhotoBtn" type="button">Remove Photo</button>
             </div>
           </div>
-          <div class="hero-banner-art" aria-hidden="true">
-            <div class="art-circle">
-              <svg width="72" height="72" viewBox="0 0 24 24" fill="none">
-                <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" fill="white" fill-opacity="0.92" />
-              </svg>
+          <div class="hero-banner-art">
+            <div class="art-circle hero-avatar-wrap" id="heroAvatarWrap" title="Click to upload profile photo">
+              <span id="heroAvatar" class="art-avatar">
+                <svg width="72" height="72" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" fill="white" fill-opacity="0.92" />
+                </svg>
+              </span>
+              <span class="hero-avatar-cam" aria-hidden="true">📷</span>
             </div>
             <div class="art-float">
               <span class="pulse-dot"></span> Verified Clinical Session
@@ -385,6 +393,6 @@
     </aside>
   </div>
 
-  <script src="/app.js?v=8"></script>
+  <script src="/app.js?v=10"></script>
 </body>
 </html>

@@ -136,6 +136,84 @@ async function checkServerStatus() {
   }
 }
 
+function avatarKey(username) {
+  return `hospital_avatar:${String(username || '').toLowerCase()}`;
+}
+
+function getAccountAvatar(username) {
+  try { return localStorage.getItem(avatarKey(username)) || ''; } catch { return ''; }
+}
+
+function renderAvatarEl(el, imgUrl, fallbackLetter) {
+  if (!el) return;
+  if (imgUrl) {
+    el.innerHTML = `<img src="${imgUrl}" alt="Profile photo" />`;
+  } else {
+    el.textContent = fallbackLetter;
+  }
+}
+
+const DEFAULT_PLUS_SVG = `<svg width="72" height="72" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" fill="white" fill-opacity="0.92" /></svg>`;
+
+function applyActiveAvatar() {
+  if (!state.user) return;
+  const displayName = state.user.full_name || state.user.username;
+  const initial = displayName.charAt(0).toUpperCase();
+  const url = getAccountAvatar(state.user.username);
+  renderAvatarEl($('#userAvatar'), url, initial);
+  const heroEl = $('#heroAvatar');
+  if (heroEl) {
+    if (url) {
+      heroEl.innerHTML = `<img src="${url}" alt="Profile photo" />`;
+    } else {
+      heroEl.innerHTML = DEFAULT_PLUS_SVG;
+    }
+  }
+  $('#removePhotoBtn')?.classList.toggle('hidden', !url);
+  refreshDemoChipAvatars();
+}
+
+function refreshDemoChipAvatars() {
+  $$('.demo-chip').forEach((btn) => {
+    const existing = btn.querySelector('img');
+    if (existing) existing.remove();
+    const url = getAccountAvatar(btn.dataset.fill);
+    if (url) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = btn.dataset.fill;
+      btn.prepend(img);
+    }
+  });
+}
+
+function resizeAndSaveAvatar(file) {
+  if (!state.user || !file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 256;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      try {
+        localStorage.setItem(avatarKey(state.user.username), dataUrl);
+        applyActiveAvatar();
+        showToast(`Profile photo saved for ${state.user.username}.`, 'ok');
+      } catch {
+        showToast('Could not save photo (browser storage full).', 'alert');
+      }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function setAuthedView(user) {
   state.user = user;
   const roleKey = String(user.role || 'PATIENT').toUpperCase();
@@ -148,9 +226,9 @@ function setAuthedView(user) {
   $('#logoutBtn').classList.remove('hidden');
   $('#userChip').classList.remove('hidden');
 
-  $('#userAvatar').textContent = displayName.charAt(0).toUpperCase();
   $('#headerUserName').textContent = displayName;
   $('#headerUserRole').textContent = `${roleMeta.label}${user.department ? ` · ${user.department}` : ''}`;
+  applyActiveAvatar();
 
   $('#userRoleTag').textContent = `${roleMeta.label}${user.department ? ` · ${user.department}` : ''}`;
   $('#userGreeting').textContent = `Welcome, ${displayName}`;
@@ -666,6 +744,20 @@ $('#logoutBtn').addEventListener('click', async () => {
 $$('#topTabs .tab').forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));
 $$('[data-jump]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.jump)));
 $('#openChatFromHome').addEventListener('click', () => toggleChat(true));
+$('#userChip').addEventListener('click', () => $('#avatarFileInput').click());
+$('#heroAvatarWrap').addEventListener('click', () => $('#avatarFileInput').click());
+$('#uploadPhotoBtn').addEventListener('click', () => $('#avatarFileInput').click());
+$('#avatarFileInput').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (file) resizeAndSaveAvatar(file);
+  e.target.value = '';
+});
+$('#removePhotoBtn').addEventListener('click', () => {
+  if (!state.user) return;
+  localStorage.removeItem(avatarKey(state.user.username));
+  applyActiveAvatar();
+  showToast('Profile photo removed.', 'ok');
+});
 $('#chatFab').addEventListener('click', () => toggleChat());
 $('#expandChatBtn').addEventListener('click', () => {
   $('#chatDrawer').classList.toggle('expanded');
@@ -708,6 +800,7 @@ $('#exportForm').addEventListener('submit', async (e) => {
 });
 
 // Boot
+refreshDemoChipAvatars();
 checkServerStatus();
 setInterval(checkServerStatus, 8000);
 if (state.token) {
