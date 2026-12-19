@@ -607,16 +607,34 @@ async function sendChat(prompt) {
   const typingEl = showTyping();
   try {
     const patientId = $('#chatPatientSelect').value || undefined;
-    const res = await apiFetch('/api/hospital/chat', {
-      method: 'POST',
-      body: JSON.stringify({ question: text, patient_id: patientId, use_groq: true }),
-    });
+    let res;
+    let usedFallback = false;
+    try {
+      res = await apiFetch('/api/hospital/chat', {
+        method: 'POST',
+        body: JSON.stringify({ question: text, patient_id: patientId, use_groq: true }),
+      });
+    } catch (groqErr) {
+      if (String(groqErr.message || '').includes('503')) {
+        res = await apiFetch('/api/hospital/chat', {
+          method: 'POST',
+          body: JSON.stringify({ question: text, patient_id: patientId, use_groq: false }),
+        });
+        usedFallback = true;
+      } else {
+        throw groqErr;
+      }
+    }
     typingEl.remove();
     const blocked = Boolean(
       res.blocked || res.denied || res.status === 'denied' || res.status === 'blocked' || res.decision === 'DENY',
     );
     const reply = res.answer || res.reply || res.response || res.message || JSON.stringify(res);
-    const badge = blocked ? 'Blocked for Privacy' : (res.provider || 'AI Assistant');
+    const badge = blocked
+      ? 'Blocked for Privacy'
+      : usedFallback
+        ? 'Local Mode (Groq Busy)'
+        : (res.provider || 'AI Assistant');
     appendMsg(blocked ? 'alert' : 'bot', badge, reply);
     if (blocked) {
       showToast('Chatbot request blocked & recorded in ThreatMind SOC.', 'alert');
