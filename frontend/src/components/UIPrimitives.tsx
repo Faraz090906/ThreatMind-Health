@@ -15,8 +15,8 @@ export function GlassCard({
 }) {
   return (
     <div
-      className={`rounded-3xl ${elevated ? 'forest-panel' : 'obsidian-panel'} ${
-        hover ? 'transition-all duration-300 hover:-translate-y-0.5 hover:border-[#B7FF35]/35' : ''
+      className={`${elevated ? 'forest-panel' : 'obsidian-panel'} ${
+        hover ? 'transition-all duration-300 hover:bg-[#00F0FF]/[0.04]' : ''
       } ${className}`}
     >
       {children}
@@ -26,7 +26,7 @@ export function GlassCard({
 
 export function SectionLabel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`text-[11px] font-semibold uppercase tracking-[0.16em] text-[#929B88] ${className}`}>
+    <div className={`text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8] ${className}`}>
       {children}
     </div>
   );
@@ -34,9 +34,9 @@ export function SectionLabel({ children, className = '' }: { children: React.Rea
 
 const RISK_STYLES: Record<RiskLevel, { bg: string; text: string; border: string }> = {
   CRITICAL: {
-    bg: 'bg-[#FF4D4D]/12',
-    text: 'text-[#FF6B6B]',
-    border: 'border-[#FF4D4D]/40',
+    bg: 'bg-[#FF003C]/12',
+    text: 'text-[#FF3366]',
+    border: 'border-[#FF003C]/40',
   },
   HIGH: {
     bg: 'bg-[#FF8A3D]/12',
@@ -44,21 +44,21 @@ const RISK_STYLES: Record<RiskLevel, { bg: string; text: string; border: string 
     border: 'border-[#FF8A3D]/40',
   },
   MEDIUM: {
-    bg: 'bg-[#E5FFB5]/10',
-    text: 'text-[#E5FFB5]',
-    border: 'border-[#E5FFB5]/30',
+    bg: 'bg-[#00F0FF]/10',
+    text: 'text-[#00F0FF]',
+    border: 'border-[#00F0FF]/30',
   },
   LOW: {
-    bg: 'bg-[#B7FF35]/12',
-    text: 'text-[#B7FF35]',
-    border: 'border-[#B7FF35]/35',
+    bg: 'bg-[#FCEE0A]/12',
+    text: 'text-[#FCEE0A]',
+    border: 'border-[#FCEE0A]/35',
   },
 };
 
 export function RiskBadge({ level }: { level?: RiskLevel | string | null }) {
   if (!level) {
     return (
-      <span className="inline-flex items-center rounded-full border border-[#929B88]/25 bg-[#0B1009] px-2.5 py-0.5 text-[11px] font-medium text-[#929B88]">
+      <span className="inline-flex items-center rounded-full border border-[#94A3B8]/25 bg-[#0D0E17] px-2.5 py-0.5 text-[11px] font-medium text-[#94A3B8]">
         UNASSESSED
       </span>
     );
@@ -79,7 +79,7 @@ export function StatusPill({ status }: { status?: AlertStatus | string }) {
   const s = (status || 'PENDING').toUpperCase();
   if (s === 'RESOLVED') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-[#B7FF35]/35 bg-[#142000] px-2.5 py-0.5 text-[11px] font-semibold text-[#B7FF35]">
+      <span className="inline-flex items-center gap-1 rounded-full border border-[#FCEE0A]/35 bg-[#1E1C07] px-2.5 py-0.5 text-[11px] font-semibold text-[#FCEE0A]">
         <CheckCircle2 className="h-3 w-3" />
         RESOLVED
       </span>
@@ -87,14 +87,14 @@ export function StatusPill({ status }: { status?: AlertStatus | string }) {
   }
   if (s === 'INVESTIGATED') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-[#E5FFB5]/30 bg-[#142000]/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#E5FFB5]">
+      <span className="inline-flex items-center gap-1 rounded-full border border-[#00F0FF]/30 bg-[#1E1C07]/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#00F0FF]">
         <Info className="h-3 w-3" />
         INVESTIGATED
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-[#929B88]/25 bg-[#0B1009] px-2.5 py-0.5 text-[11px] font-medium text-[#929B88]">
+    <span className="inline-flex items-center gap-1 rounded-full border border-[#94A3B8]/25 bg-[#0D0E17] px-2.5 py-0.5 text-[11px] font-medium text-[#94A3B8]">
       PENDING
     </span>
   );
@@ -102,31 +102,31 @@ export function StatusPill({ status }: { status?: AlertStatus | string }) {
 
 export function SurfaceBadge({ surface }: { surface: Surface | string }) {
   return (
-    <span className="inline-flex items-center rounded-lg border border-[#B7FF35]/22 bg-[#142000]/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#E5FFB5]">
+    <span className="inline-flex items-center rounded-lg border border-[#FCEE0A]/22 bg-[#1E1C07]/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#00F0FF]">
       {surface}
     </span>
   );
 }
 
 export function SkeletonBlock({ className = 'h-24 w-full' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-3xl bg-[#142000]/45 ${className}`} />;
+  return <div className={`animate-pulse rounded-3xl bg-[#1E1C07]/45 ${className}`} />;
 }
 
 export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="rounded-2xl border border-[#FF4D4D]/40 bg-[#FF4D4D]/10 p-4">
+    <div className="rounded-2xl border border-[#FF003C]/40 bg-[#FF003C]/10 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-[#FF6B6B]" />
+          <AlertTriangle className="h-5 w-5 shrink-0 text-[#FF3366]" />
           <div>
-            <div className="text-sm font-semibold text-[#F5F7EF]">Operation Error</div>
-            <div className="text-xs text-[#929B88]">{message}</div>
+            <div className="text-sm font-semibold text-[#F5F7FA]">Operation Error</div>
+            <div className="text-xs text-[#94A3B8]">{message}</div>
           </div>
         </div>
         {onRetry && (
           <button
             onClick={onRetry}
-            className="rounded-xl border border-[#FF4D4D]/40 bg-[#FF4D4D]/15 px-3 py-1.5 text-xs font-semibold text-[#F5F7EF] hover:bg-[#FF4D4D]/25"
+            className="rounded-xl border border-[#FF003C]/40 bg-[#FF003C]/15 px-3 py-1.5 text-xs font-semibold text-[#F5F7FA] hover:bg-[#FF003C]/25"
           >
             Retry
           </button>
@@ -147,11 +147,11 @@ export function EmptyState({
 }) {
   return (
     <GlassCard className="flex flex-col items-center justify-center p-10 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#B7FF35]/30 bg-[#142000] text-[#B7FF35]">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#FCEE0A]/30 bg-[#1E1C07] text-[#FCEE0A]">
         <ShieldAlert className="h-5 w-5" />
       </div>
-      <h3 className="text-sm font-semibold text-[#F5F7EF]">{title}</h3>
-      <p className="mt-1 max-w-md text-xs text-[#929B88]">{description}</p>
+      <h3 className="text-sm font-semibold text-[#F5F7FA]">{title}</h3>
+      <p className="mt-1 max-w-md text-xs text-[#94A3B8]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </GlassCard>
   );

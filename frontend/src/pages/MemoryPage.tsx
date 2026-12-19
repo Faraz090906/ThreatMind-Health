@@ -23,13 +23,13 @@ import { api } from '../lib/api';
 import type { MemoryGraphResponse, MemoryStatusResponse } from '../types/api';
 
 const NODE_COLORS: Record<string, string> = {
-  incident: '#B7FF35',
-  alert: '#B7FF35',
-  account: '#E5FFB5',
-  app: '#C8FF59',
+  incident: '#FCEE0A',
+  alert: '#FCEE0A',
+  account: '#00F0FF',
+  app: '#00F0FF',
   domain: '#FF8A3D',
   cohort: '#8BD822',
-  department: '#929B88',
+  department: '#94A3B8',
 };
 
 export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => void }) {
@@ -136,7 +136,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
           id: n.id,
           label: n.label,
           type: n.type || 'entity',
-          color: NODE_COLORS[(n.type || '').toLowerCase()] || '#B7FF35',
+          color: NODE_COLORS[(n.type || '').toLowerCase()] || '#FCEE0A',
         },
         ...(positionsRef.current[n.id] ? { position: positionsRef.current[n.id] } : {}),
       })),
@@ -159,7 +159,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
           style: {
             'background-color': 'data(color)',
             label: 'data(label)',
-            color: '#F5F7EF',
+            color: '#F5F7FA',
             'font-size': '10px',
             'font-weight': 600,
             'text-valign': 'bottom',
@@ -167,7 +167,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             width: 24,
             height: 24,
             'border-width': 2,
-            'border-color': '#050805',
+            'border-color': '#07070B',
           },
         },
         {
@@ -175,12 +175,12 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
           style: {
             width: 1.6,
             'line-color': 'rgba(183, 255, 53, 0.28)',
-            'target-arrow-color': '#B7FF35',
+            'target-arrow-color': '#FCEE0A',
             'target-arrow-shape': 'triangle',
             'curve-style': 'bezier',
             label: 'data(label)',
             'font-size': '8px',
-            color: '#929B88',
+            color: '#94A3B8',
           },
         },
       ],
@@ -286,13 +286,13 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
       {/* Header + Bank Telemetry */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <SectionLabel className="text-[#B7FF35]">Hindsight Cognitive Architecture</SectionLabel>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#F5F7EF]">
+          <SectionLabel className="text-[#FCEE0A]">Hindsight Cognitive Architecture</SectionLabel>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#F5F7FA]">
             Memory Intelligence Network
           </h1>
-          <p className="mt-1 text-sm text-[#929B88]">
-            Bank <span className="text-[#E5FFB5] font-semibold">{status?.bank_id || 'N/A'}</span> ·{' '}
-            <span className="text-[#B7FF35] font-semibold">
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Bank <span className="text-[#00F0FF] font-semibold">{status?.bank_id || 'N/A'}</span> ·{' '}
+            <span className="text-[#FCEE0A] font-semibold">
               {status?.live_hindsight ? 'Hindsight Cloud' : 'SQLite Fallback'}
             </span>{' '}
             · {status?.retained_count ?? 0} retained cases
@@ -321,11 +321,11 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
       {error && <ErrorBanner message={error} onRetry={loadAll} />}
 
       {/* Signature Interactive Memory Network + Floating Provenance */}
-      <div className="relative overflow-hidden rounded-[32px] border border-[#B7FF35]/25 bg-[#050805] p-5 sm:p-6">
+      <div className="relative overflow-hidden rounded-[32px] border border-[#FCEE0A]/25 bg-[#07070B] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <div className="flex items-center gap-2.5">
-            <Network className="h-4 w-4 text-[#B7FF35]" />
-            <SectionLabel className="text-[#E5FFB5]">
+            <Network className="h-4 w-4 text-[#FCEE0A]" />
+            <SectionLabel className="text-[#00F0FF]">
               Entity & Incident Graph ({graph?.nodes.length ?? 0} nodes · {graph?.edges.length ?? 0} edges)
             </SectionLabel>
           </div>
@@ -333,21 +333,21 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             <button
               onClick={() => cyRef.current?.zoom((cyRef.current.zoom() || 1) * 1.2)}
               aria-label="Zoom in"
-              className="rounded-lg border border-[#B7FF35]/20 bg-[#0B1009] p-1.5 text-[#E5FFB5] hover:border-[#B7FF35]"
+              className="rounded-lg border border-[#FCEE0A]/20 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-[#FCEE0A]"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => cyRef.current?.zoom((cyRef.current.zoom() || 1) * 0.85)}
               aria-label="Zoom out"
-              className="rounded-lg border border-[#B7FF35]/20 bg-[#0B1009] p-1.5 text-[#E5FFB5] hover:border-[#B7FF35]"
+              className="rounded-lg border border-[#FCEE0A]/20 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-[#FCEE0A]"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => cyRef.current?.fit(undefined, 28)}
               aria-label="Fit graph"
-              className="rounded-lg border border-[#B7FF35]/20 bg-[#0B1009] p-1.5 text-[#E5FFB5] hover:border-[#B7FF35]"
+              className="rounded-lg border border-[#FCEE0A]/20 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-[#FCEE0A]"
             >
               <Maximize2 className="h-3.5 w-3.5" />
             </button>
@@ -359,7 +359,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             {graph && graph.nodes.length > 0 ? (
               <div
                 ref={graphRef}
-                className="h-[440px] w-full rounded-2xl border border-[#B7FF35]/15 bg-[#0B1009]/80"
+                className="h-[440px] w-full rounded-2xl border border-[#FCEE0A]/15 bg-[#0D0E17]/80"
               />
             ) : (
               <EmptyState
@@ -369,29 +369,29 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             )}
           </div>
 
-          <div className="xl:col-span-4 rounded-2xl border border-[#B7FF35]/20 bg-[#0B1009]/90 p-5 flex flex-col">
+          <div className="xl:col-span-4 rounded-2xl border border-[#FCEE0A]/20 bg-[#0D0E17]/90 p-5 flex flex-col">
             <div className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-[#B7FF35]" />
+              <Database className="h-4 w-4 text-[#FCEE0A]" />
               <SectionLabel>Entity Provenance Inspector</SectionLabel>
             </div>
             {selectedNode ? (
               <div className="mt-4 space-y-3 text-xs flex-1 overflow-hidden">
-                <div className="rounded-xl border border-[#B7FF35]/35 bg-[#142000] p-3">
-                  <div className="text-[10px] font-semibold uppercase text-[#B7FF35]">{selectedNode.type}</div>
-                  <div className="mt-0.5 font-bold text-[#F5F7EF]">{selectedNode.label}</div>
+                <div className="rounded-xl border border-[#FCEE0A]/35 bg-[#1E1C07] p-3">
+                  <div className="text-[10px] font-semibold uppercase text-[#FCEE0A]">{selectedNode.type}</div>
+                  <div className="mt-0.5 font-bold text-[#F5F7FA]">{selectedNode.label}</div>
                 </div>
                 {provenance ? (
-                  <pre className="max-h-72 overflow-auto rounded-xl border border-[#B7FF35]/15 bg-[#050805] p-3 text-[11px] text-[#929B88]">
+                  <pre className="max-h-72 overflow-auto rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] p-3 text-[11px] text-[#94A3B8]">
                     {JSON.stringify(provenance, null, 2)}
                   </pre>
                 ) : (
-                  <p className="text-xs text-[#929B88]">
+                  <p className="text-xs text-[#94A3B8]">
                     Select an incident node (e.g. INC-001) to inspect its full SQLite & Hindsight provenance.
                   </p>
                 )}
               </div>
             ) : (
-              <p className="mt-4 text-xs text-[#929B88]">
+              <p className="mt-4 text-xs text-[#94A3B8]">
                 Click any glowing node in the graph to inspect connected users, apps, domains, and retained verdicts.
               </p>
             )}
@@ -401,13 +401,13 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
 
       {/* Unified RETAIN -> RECALL -> REFLECT Workflow */}
       <GlassCard elevated className="p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#B7FF35]/15 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#FCEE0A]/15 pb-4">
           <div>
-            <SectionLabel className="text-[#B7FF35]">Cognitive Memory Loop</SectionLabel>
-            <div className="mt-1 text-base font-bold text-[#F5F7EF]">Retain → Recall → Reflect</div>
+            <SectionLabel className="text-[#FCEE0A]">Cognitive Memory Loop</SectionLabel>
+            <div className="mt-1 text-base font-bold text-[#F5F7FA]">Retain → Recall → Reflect</div>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-[#B7FF35]/20 bg-[#050805] p-1">
+          <div className="flex items-center gap-1.5 rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] p-1">
             {[
               { id: 'retain' as const, label: '1. Retain', icon: UploadCloud },
               { id: 'recall' as const, label: '2. Recall', icon: Search },
@@ -420,7 +420,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
                   key={tab.id}
                   onClick={() => setActiveStage(tab.id)}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    active ? 'bg-[#B7FF35] text-[#050805]' : 'text-[#929B88] hover:text-[#F5F7EF]'
+                    active ? 'bg-[#FCEE0A] text-[#07070B]' : 'text-[#94A3B8] hover:text-[#F5F7FA]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -436,24 +436,24 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {status?.recent_records && status.recent_records.length > 0 ? (
                 status.recent_records.slice(0, 9).map((rec, i) => (
-                  <div key={`${rec.alert_id}-${i}`} className="rounded-2xl border border-[#B7FF35]/15 bg-[#050805]/75 p-4 text-xs">
+                  <div key={`${rec.alert_id}-${i}`} className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/75 p-4 text-xs">
                     <div className="flex items-center justify-between">
                       <button
                         onClick={() => onOpenAlert(rec.alert_id)}
-                        className="font-bold text-[#B7FF35] hover:underline"
+                        className="font-bold text-[#FCEE0A] hover:underline"
                       >
                         {rec.alert_id}
                       </button>
-                      <span className="rounded bg-[#142000] px-2 py-0.5 text-[10px] font-semibold text-[#E5FFB5]">
+                      <span className="rounded bg-[#1E1C07] px-2 py-0.5 text-[10px] font-semibold text-[#00F0FF]">
                         {rec.backend}
                       </span>
                     </div>
-                    <div className="mt-1.5 font-medium text-[#F5F7EF]">{rec.verdict}</div>
-                    <p className="mt-1 text-[11px] text-[#929B88] line-clamp-2">{rec.content}</p>
+                    <div className="mt-1.5 font-medium text-[#F5F7FA]">{rec.verdict}</div>
+                    <p className="mt-1 text-[11px] text-[#94A3B8] line-clamp-2">{rec.content}</p>
                   </div>
                 ))
               ) : (
-                <div className="text-xs text-[#929B88]">No retained records yet.</div>
+                <div className="text-xs text-[#94A3B8]">No retained records yet.</div>
               )}
             </div>
           )}
@@ -465,37 +465,37 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
                   value={recallQuery}
                   onChange={(e) => setRecallQuery(e.target.value)}
                   placeholder="Query Hindsight memory (e.g. Oncology-Cohort-B, SymptomAssist-Pro, ER shift handover)..."
-                  className="flex-1 min-w-[240px] rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-4 py-2.5 text-xs text-[#F5F7EF]"
+                  className="flex-1 min-w-[240px] rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-4 py-2.5 text-xs text-[#F5F7FA]"
                 />
                 <button type="submit" disabled={recalling} className="lime-cta rounded-xl px-5 py-2.5 text-xs">
                   {recalling ? 'Recalling...' : 'Run Recall Query'}
                 </button>
               </form>
               {recallBackend && (
-                <div className="text-[11px] text-[#B7FF35]">Retrieved via {recallBackend}</div>
+                <div className="text-[11px] text-[#FCEE0A]">Retrieved via {recallBackend}</div>
               )}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {recallResults.length > 0 ? (
                   recallResults.map((m) => (
-                    <div key={m.memory_id} className="rounded-2xl border border-[#B7FF35]/15 bg-[#050805]/75 p-4 text-xs">
+                    <div key={m.memory_id} className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/75 p-4 text-xs">
                       <div className="flex items-center justify-between">
                         <button
                           onClick={() => onOpenAlert(m.incident_id)}
-                          className="font-bold text-[#B7FF35] hover:underline"
+                          className="font-bold text-[#FCEE0A] hover:underline"
                         >
                           {m.incident_id}
                         </button>
                         {typeof m.relevance_score === 'number' && (
-                          <span className="rounded bg-[#142000] px-2 py-0.5 text-[11px] font-semibold text-[#B7FF35]">
+                          <span className="rounded bg-[#1E1C07] px-2 py-0.5 text-[11px] font-semibold text-[#FCEE0A]">
                             Relevance {m.relevance_score.toFixed(2)}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1.5 text-[#929B88] line-clamp-3">{m.summary}</p>
+                      <p className="mt-1.5 text-[#94A3B8] line-clamp-3">{m.summary}</p>
                     </div>
                   ))
                 ) : (
-                  <div className="text-xs text-[#929B88]">Submit a recall query to retrieve matching incidents.</div>
+                  <div className="text-xs text-[#94A3B8]">Submit a recall query to retrieve matching incidents.</div>
                 )}
               </div>
             </div>
@@ -511,18 +511,18 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
                 <Brain className="h-3.5 w-3.5" />
                 {reflecting ? 'Synthesizing Patterns...' : 'Synthesize Hospital Patterns (Reflect)'}
               </button>
-              <div className="rounded-2xl border border-[#B7FF35]/15 bg-[#050805]/80 p-4 text-xs">
+              <div className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/80 p-4 text-xs">
                 {reflectionData ? (
                   <div className="space-y-2">
-                    <div className="text-[11px] font-semibold text-[#B7FF35]">
+                    <div className="text-[11px] font-semibold text-[#FCEE0A]">
                       Source: {reflectionData.backend} ({reflectionData.is_cloud_reflection ? 'Cloud' : 'Local'})
                     </div>
-                    <p className="whitespace-pre-line leading-relaxed text-[#F5F7EF]">
+                    <p className="whitespace-pre-line leading-relaxed text-[#F5F7FA]">
                       {reflectionData.text || reflectionData.error || 'No reflection text returned.'}
                     </p>
                   </div>
                 ) : (
-                  <span className="text-[#929B88]">
+                  <span className="text-[#94A3B8]">
                     Click "Synthesize Hospital Patterns" to run Hindsight reflect() across retained incidents.
                   </span>
                 )}

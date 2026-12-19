@@ -1,18 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --bg-void: #050805;
-  --bg-surface: #0B1009;
-  --bg-forest: #142000;
-  --lime-primary: #B7FF35;
-  --lime-bright: #C8FF59;
-  --lime-soft: #E5FFB5;
-  --text-white: #F5F7EF;
-  --text-muted: #929B88;
+  --bg-void: #07070B;
+  --bg-surface: #0D0E17;
+  --bg-panel: #121321;
+  --cp-yellow: #FCEE0A;
+  --cp-cyan: #00F0FF;
+  --cp-red: #FF003C;
+  --text-white: #F5F7FA;
+  --text-muted: #94A3B8;
 }
 
 * {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+h1, h2, h3, .font-display {
+  font-family: "Rajdhani", "Inter", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+code, pre, .font-mono {
+  font-family: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html,
@@ -25,73 +35,110 @@ body {
 
 .forest-atmosphere {
   background:
-    radial-gradient(900px 520px at 18% -8%, rgba(183, 255, 53, 0.085), transparent 62%),
-    radial-gradient(720px 440px at 86% 10%, rgba(20, 32, 0, 0.65), transparent 62%),
-    radial-gradient(640px 420px at 50% 105%, rgba(183, 255, 53, 0.05), transparent 65%),
-    linear-gradient(180deg, #050805 0%, #0B1009 100%);
+    radial-gradient(920px 520px at 14% -6%, rgba(252, 238, 10, 0.085), transparent 60%),
+    radial-gradient(780px 460px at 88% 8%, rgba(0, 240, 255, 0.08), transparent 60%),
+    radial-gradient(640px 420px at 50% 108%, rgba(255, 0, 60, 0.06), transparent 64%),
+    linear-gradient(180deg, #07070B 0%, #0D0E17 100%);
 }
 
+/* Subtle Cyberpunk tactical grid + CRT scanlines */
 .ambient-grid {
   background-image:
-    linear-gradient(to right, rgba(183, 255, 53, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(183, 255, 53, 0.035) 1px, transparent 1px);
-  background-size: 56px 56px;
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(to right, rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(252, 238, 10, 0.03) 1px, transparent 1px);
+  background-size: 100% 3px, 52px 52px, 52px 52px;
 }
 
 .obsidian-panel {
-  background: rgba(11, 16, 9, 0.78);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(183, 255, 53, 0.14);
-  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.85);
+  position: relative;
+  background: linear-gradient(180deg, rgba(16, 19, 32, 0.42) 0%, rgba(7, 7, 11, 0.08) 100%);
+  border: none;
+  border-top: 1px solid rgba(0, 240, 255, 0.22);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.obsidian-panel::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 56px;
+  height: 2px;
+  background: linear-gradient(90deg, #00F0FF, transparent);
+  pointer-events: none;
 }
 
 .forest-panel {
-  background: linear-gradient(145deg, rgba(20, 32, 0, 0.72), rgba(11, 16, 9, 0.92));
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(183, 255, 53, 0.24);
-  box-shadow: 0 24px 60px -24px rgba(183, 255, 53, 0.15);
+  position: relative;
+  background: linear-gradient(115deg, rgba(252, 238, 10, 0.075) 0%, rgba(0, 240, 255, 0.035) 38%, rgba(7, 7, 11, 0) 78%);
+  border: none;
+  border-left: 2px solid #FCEE0A;
+  border-radius: 0;
+  box-shadow: -12px 0 36px -22px rgba(252, 238, 10, 0.55);
+}
+
+.forest-panel::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(252, 238, 10, 0.45), rgba(0, 240, 255, 0.18) 45%, transparent);
+  pointer-events: none;
 }
 
 .lime-cta {
-  background: linear-gradient(135deg, #B7FF35 0%, #C8FF59 100%);
-  color: #050805;
+  background: linear-gradient(135deg, #FCEE0A 0%, #FFE600 100%);
+  color: #07070B;
+  font-family: "Rajdhani", "Inter", sans-serif;
   font-weight: 700;
-  box-shadow: 0 0 28px -6px rgba(183, 255, 53, 0.55);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  box-shadow: 0 0 24px -4px rgba(252, 238, 10, 0.6);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
 }
 
 .lime-cta:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 0 36px -4px rgba(200, 255, 89, 0.75);
-  filter: brightness(1.04);
+  box-shadow: 0 0 34px -2px rgba(252, 238, 10, 0.85), 0 0 12px rgba(0, 240, 255, 0.4);
+  filter: brightness(1.06);
 }
 
 .lime-ghost-btn {
-  background: rgba(20, 32, 0, 0.55);
-  border: 1px solid rgba(183, 255, 53, 0.26);
-  color: #E5FFB5;
-  transition: all 0.2s ease;
+  background: rgba(0, 240, 255, 0.06);
+  border: 1px solid rgba(0, 240, 255, 0.36);
+  color: #00F0FF;
+  font-family: "Rajdhani", "Inter", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  transition: all 0.18s ease;
 }
 
 .lime-ghost-btn:hover:not(:disabled) {
-  background: rgba(183, 255, 53, 0.14);
-  border-color: rgba(183, 255, 53, 0.55);
-  color: #F5F7EF;
+  background: rgba(252, 238, 10, 0.16);
+  border-color: rgba(252, 238, 10, 0.8);
+  color: #FCEE0A;
+  box-shadow: 0 0 16px -4px rgba(252, 238, 10, 0.45);
 }
 
 @keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
 }
 
 .animate-float-slow {
-  animation: floatSlow 6s ease-in-out infinite;
+  animation: floatSlow 5.5s ease-in-out infinite;
 }
 
 ::-webkit-scrollbar {
@@ -99,12 +146,11 @@ body {
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #050805;
+  background: #07070B;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(183, 255, 53, 0.22);
-  border-radius: 9999px;
+  background: rgba(252, 238, 10, 0.35);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(183, 255, 53, 0.45);
+  background: rgba(0, 240, 255, 0.7);
 }

@@ -142,8 +142,8 @@ function openPrintablePdfReport(data: DualInvestigationPayload): void {
   <title>${escapeHtml(a.alert_id)} — ThreatMind Health Cyber Attack Report</title>
   <style>
     body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; margin: 32px; line-height: 1.5; font-size: 12px; }
-    .header { border-bottom: 3px solid #142000; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
-    .brand { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: #142000; text-transform: uppercase; }
+    .header { border-bottom: 3px solid #1E1C07; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .brand { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: #1E1C07; text-transform: uppercase; }
     h1 { margin: 4px 0 0; font-size: 20px; }
     h2 { font-size: 14px; margin: 18px 0 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
     table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; }
@@ -214,7 +214,7 @@ function ForensicsEnvironment({
     return (
       <GlassCard elevated={isHindsight} className="p-6">
         <SectionLabel>{title}</SectionLabel>
-        <p className="mt-2 text-xs text-[#929B88]">Run side-by-side investigation to populate this environment.</p>
+        <p className="mt-2 text-xs text-[#94A3B8]">Run side-by-side investigation to populate this environment.</p>
       </GlassCard>
     );
   }
@@ -225,28 +225,28 @@ function ForensicsEnvironment({
     <GlassCard
       elevated={isHindsight}
       className={`p-6 flex flex-col gap-5 ${
-        isHindsight ? 'ring-1 ring-[#B7FF35]/30' : 'border-[#929B88]/20'
+        isHindsight ? 'ring-1 ring-[#FCEE0A]/30' : 'border-[#94A3B8]/20'
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#B7FF35]/12 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#FCEE0A]/12 pb-4">
         <div>
-          <SectionLabel className={isHindsight ? 'text-[#B7FF35]' : ''}>{title}</SectionLabel>
-          <div className="mt-1 text-xs text-[#929B88]">{subtitle}</div>
+          <SectionLabel className={isHindsight ? 'text-[#FCEE0A]' : ''}>{title}</SectionLabel>
+          <div className="mt-1 text-xs text-[#94A3B8]">{subtitle}</div>
         </div>
         <RiskBadge level={report.risk_level} />
       </div>
 
       <div>
         <div className="flex items-center justify-between text-xs">
-          <span className="text-[#929B88]">Confidence</span>
-          <span className="font-bold text-[#F5F7EF]">{confPct}%</span>
+          <span className="text-[#94A3B8]">Confidence</span>
+          <span className="font-bold text-[#F5F7FA]">{confPct}%</span>
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#050805]">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#07070B]">
           <div
             className="h-full rounded-full transition-all duration-500"
             style={{
               width: `${confPct}%`,
-              backgroundColor: isHindsight ? '#B7FF35' : '#929B88',
+              backgroundColor: isHindsight ? '#FCEE0A' : '#94A3B8',
             }}
           />
         </div>
@@ -254,19 +254,19 @@ function ForensicsEnvironment({
 
       <div>
         <SectionLabel>Assessment Summary</SectionLabel>
-        <p className="mt-1.5 text-sm leading-relaxed text-[#F5F7EF]">{report.summary}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#F5F7FA]">{report.summary}</p>
       </div>
 
       {report.mode === 'HINDSIGHT' && report.what_memory_changed && (
-        <div className="rounded-2xl border border-[#B7FF35]/30 bg-[#142000]/80 p-4">
-          <SectionLabel className="text-[#B7FF35]">Memory Lift & Context Shift</SectionLabel>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#E5FFB5]">{report.what_memory_changed}</p>
+        <div className="rounded-2xl border border-[#FCEE0A]/30 bg-[#1E1C07]/80 p-4">
+          <SectionLabel className="text-[#FCEE0A]">Memory Lift & Context Shift</SectionLabel>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#00F0FF]">{report.what_memory_changed}</p>
         </div>
       )}
 
       <div>
         <SectionLabel>Forensic Reasoning</SectionLabel>
-        <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#929B88]">
+        <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#94A3B8]">
           {report.reasoning_summary}
         </p>
       </div>
@@ -274,16 +274,16 @@ function ForensicsEnvironment({
       <div>
         <SectionLabel>Observable Evidence</SectionLabel>
         {report.evidence.length ? (
-          <ul className="mt-2 space-y-2 text-xs text-[#F5F7EF]">
+          <ul className="mt-2 space-y-2 text-xs text-[#F5F7FA]">
             {report.evidence.map((ev, i) => (
-              <li key={i} className="flex items-start gap-2.5 rounded-xl bg-[#050805]/70 px-3 py-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B7FF35]" />
+              <li key={i} className="flex items-start gap-2.5 rounded-xl bg-[#07070B]/70 px-3 py-2">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FCEE0A]" />
                 <span>{ev}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1.5 text-xs text-[#929B88]">No additional evidence items listed.</p>
+          <p className="mt-1.5 text-xs text-[#94A3B8]">No additional evidence items listed.</p>
         )}
       </div>
 
@@ -293,12 +293,12 @@ function ForensicsEnvironment({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {report.hipaa_tags.length ? (
               report.hipaa_tags.map((t) => (
-                <span key={t} className="rounded-lg border border-[#B7FF35]/20 bg-[#050805] px-2.5 py-0.5 text-[11px] text-[#E5FFB5]">
+                <span key={t} className="rounded-lg border border-[#FCEE0A]/20 bg-[#07070B] px-2.5 py-0.5 text-[11px] text-[#00F0FF]">
                   {t}
                 </span>
               ))
             ) : (
-              <span className="text-xs text-[#929B88]">None</span>
+              <span className="text-xs text-[#94A3B8]">None</span>
             )}
           </div>
         </div>
@@ -307,12 +307,12 @@ function ForensicsEnvironment({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {report.mitre_tags.length ? (
               report.mitre_tags.map((t) => (
-                <span key={t} className="rounded-lg border border-[#B7FF35]/25 bg-[#142000] px-2.5 py-0.5 text-[11px] text-[#B7FF35]">
+                <span key={t} className="rounded-lg border border-[#FCEE0A]/25 bg-[#1E1C07] px-2.5 py-0.5 text-[11px] text-[#FCEE0A]">
                   {t}
                 </span>
               ))
             ) : (
-              <span className="text-xs text-[#929B88]">None</span>
+              <span className="text-xs text-[#94A3B8]">None</span>
             )}
           </div>
         </div>
@@ -323,7 +323,7 @@ function ForensicsEnvironment({
           <SectionLabel>Linked Historical Incidents</SectionLabel>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {report.linked_past_incidents.map((id) => (
-              <span key={id} className="rounded-lg bg-[#B7FF35] px-2.5 py-1 text-xs font-bold text-[#050805]">
+              <span key={id} className="rounded-lg bg-[#FCEE0A] px-2.5 py-1 text-xs font-bold text-[#07070B]">
                 {id}
               </span>
             ))}
@@ -333,10 +333,10 @@ function ForensicsEnvironment({
 
       <div>
         <SectionLabel>Advisory Steps (Human Verification Required)</SectionLabel>
-        <ul className="mt-2 space-y-2 text-xs text-[#929B88]">
+        <ul className="mt-2 space-y-2 text-xs text-[#94A3B8]">
           {report.advisory_steps.map((step, i) => (
             <li key={i} className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#B7FF35]" />
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#FCEE0A]" />
               <span>{step}</span>
             </li>
           ))}
@@ -344,7 +344,7 @@ function ForensicsEnvironment({
       </div>
 
       {report.error && (
-        <div className="rounded-xl border border-[#FF4D4D]/40 bg-[#FF4D4D]/10 p-3 text-xs text-[#FF6B6B]">
+        <div className="rounded-xl border border-[#FF003C]/40 bg-[#FF003C]/10 p-3 text-xs text-[#FF3366]">
           {report.error}
         </div>
       )}
@@ -374,6 +374,8 @@ export function InvestigationPage({
   const [savingVerdict, setSavingVerdict] = useState(false);
   const [verdictBanner, setVerdictBanner] = useState<string | null>(null);
   const [recallBudget, setRecallBudget] = useState<'low' | 'mid' | 'high'>('high');
+  const [eventIdQuery, setEventIdQuery] = useState('');
+  const [railFilter, setRailFilter] = useState<'ALL' | 'HOSP' | 'DENIED' | 'PENDING'>('ALL');
 
   const [showTester, setShowTester] = useState(false);
   const [testSurface, setTestSurface] = useState<Surface>('CHATBOT_AI');
@@ -497,35 +499,83 @@ export function InvestigationPage({
 
   const alert = data?.alert;
   const ruleFlags = data?.hindsight_rule_flags || data?.rule_flags;
+  const RISK_STEPS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+  const statelessIdx = data?.comparison ? Math.max(0, RISK_STEPS.indexOf(data.comparison.stateless_risk)) : 0;
+  const hindsightIdx = data?.comparison ? Math.max(0, RISK_STEPS.indexOf(data.comparison.hindsight_risk)) : 0;
+
+  const railAlerts = [...alerts]
+    .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+    .filter((a) => {
+      if (railFilter === 'HOSP' && !a.alert_id.startsWith('HOSP-')) return false;
+      if (railFilter === 'DENIED' && a.metadata?.outcome !== 'denied') return false;
+      if (railFilter === 'PENDING' && a.status !== 'PENDING') return false;
+      const q = eventIdQuery.trim().toLowerCase();
+      if (q && !`${a.alert_id} ${a.surface} ${a.account} ${a.description}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    })
+    .slice(0, 60);
 
   return (
     <div className="space-y-8">
       {/* Forensics Command Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <SectionLabel className="text-[#B7FF35]">Digital Forensics Workspace</SectionLabel>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#F5F7EF]">
+          <SectionLabel className="text-[#FCEE0A]">Digital Forensics Workspace</SectionLabel>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#F5F7FA]">
             Investigation Center
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = eventIdQuery.trim();
+              if (!q) return;
+              const match =
+                alerts.find((a) => a.alert_id.toLowerCase() === q.toLowerCase()) ||
+                alerts.find((a) => a.alert_id.toLowerCase().includes(q.toLowerCase()));
+              onSelectAlert(match ? match.alert_id : q);
+              if (match) setEventIdQuery(match.alert_id);
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="text"
+              value={eventIdQuery}
+              onChange={(e) => setEventIdQuery(e.target.value)}
+              placeholder="Enter Security Event ID (e.g. HOSP-...)"
+              aria-label="Enter Security Event ID"
+              className="w-60 rounded-xl border border-[#FCEE0A]/30 bg-[#0D0E17] px-3 py-2 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-[#FCEE0A] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="lime-ghost-btn rounded-xl px-3 py-2 text-xs font-semibold"
+            >
+              Open
+            </button>
+          </form>
+
           <select
             value={selectedAlertId}
             onChange={(e) => onSelectAlert(e.target.value)}
-            className="max-w-xs rounded-xl border border-[#B7FF35]/20 bg-[#0B1009] px-3.5 py-2 text-xs font-medium text-[#F5F7EF]"
+            className="max-w-xs rounded-xl border border-[#FCEE0A]/20 bg-[#0D0E17] px-3.5 py-2 text-xs font-medium text-[#F5F7FA]"
           >
-            {alerts.map((a) => (
-              <option key={a.alert_id} value={a.alert_id}>
-                {a.alert_id} · {a.surface} · {a.account}
-              </option>
-            ))}
+            {[...alerts]
+              .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+              .map((a) => (
+                <option key={a.alert_id} value={a.alert_id}>
+                  {a.alert_id} · {a.surface} · {a.account}
+                </option>
+              ))}
           </select>
 
           <select
             value={recallBudget}
             onChange={(e) => setRecallBudget(e.target.value as 'low' | 'mid' | 'high')}
             aria-label="Recall budget"
-            className="rounded-xl border border-[#B7FF35]/20 bg-[#0B1009] px-3 py-2 text-xs font-medium text-[#E5FFB5]"
+            className="rounded-xl border border-[#FCEE0A]/20 bg-[#0D0E17] px-3 py-2 text-xs font-medium text-[#00F0FF]"
           >
             <option value="low">Budget: Low (700)</option>
             <option value="mid">Budget: Mid (1,800)</option>
@@ -560,13 +610,13 @@ export function InvestigationPage({
               </button>
               <button
                 onClick={() => handleDownload('md')}
-                className="rounded-xl border border-[#929B88]/25 bg-[#0B1009] px-3 py-2 text-xs text-[#929B88] hover:text-[#F5F7EF]"
+                className="rounded-xl border border-[#94A3B8]/25 bg-[#0D0E17] px-3 py-2 text-xs text-[#94A3B8] hover:text-[#F5F7FA]"
               >
                 <FileText className="inline h-3.5 w-3.5 mr-1" />.md
               </button>
               <button
                 onClick={() => handleDownload('json')}
-                className="rounded-xl border border-[#929B88]/25 bg-[#0B1009] px-3 py-2 text-xs text-[#929B88] hover:text-[#F5F7EF]"
+                className="rounded-xl border border-[#94A3B8]/25 bg-[#0D0E17] px-3 py-2 text-xs text-[#94A3B8] hover:text-[#F5F7FA]"
               >
                 JSON
               </button>
@@ -577,7 +627,7 @@ export function InvestigationPage({
 
       {error && <ErrorBanner message={error} onRetry={() => loadAlertInvestigation(selectedAlertId)} />}
       {verdictBanner && (
-        <div className="rounded-2xl border border-[#B7FF35]/35 bg-[#142000] p-4 text-xs font-semibold text-[#B7FF35] flex items-center gap-2.5">
+        <div className="rounded-2xl border border-[#FCEE0A]/35 bg-[#1E1C07] p-4 text-xs font-semibold text-[#FCEE0A] flex items-center gap-2.5">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{verdictBanner}</span>
         </div>
@@ -587,10 +637,10 @@ export function InvestigationPage({
         <GlassCard elevated className="p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FlaskConical className="h-4 w-4 text-[#B7FF35]" />
-              <span className="text-sm font-semibold text-[#F5F7EF]">Submit Synthetic Test Event</span>
+              <FlaskConical className="h-4 w-4 text-[#FCEE0A]" />
+              <span className="text-sm font-semibold text-[#F5F7FA]">Submit Synthetic Test Event</span>
             </div>
-            <button onClick={() => setShowTester(false)} className="text-[#929B88] hover:text-[#F5F7EF]">
+            <button onClick={() => setShowTester(false)} className="text-[#94A3B8] hover:text-[#F5F7FA]">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -598,7 +648,7 @@ export function InvestigationPage({
             <select
               value={testSurface}
               onChange={(e) => setTestSurface(e.target.value as Surface)}
-              className="rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="CHATBOT_AI">CHATBOT_AI</option>
               <option value="EHR_DB">EHR_DB</option>
@@ -610,32 +660,32 @@ export function InvestigationPage({
               value={testAccount}
               onChange={(e) => setTestAccount(e.target.value)}
               placeholder="Account (e.g. nurse.temp04)"
-              className="rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               value={testApp}
               onChange={(e) => setTestApp(e.target.value)}
               placeholder="Application (e.g. SymptomAssist-Pro)"
-              className="rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               value={testDomain}
               onChange={(e) => setTestDomain(e.target.value)}
               placeholder="External Domain (optional)"
-              className="rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               value={testPhi}
               onChange={(e) => setTestPhi(e.target.value)}
               placeholder="PHI Types (comma separated)"
-              className="rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               type="number"
               value={testCount}
               onChange={(e) => setTestCount(e.target.value)}
               placeholder="Query count"
-              className="rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <textarea
               required
@@ -643,7 +693,7 @@ export function InvestigationPage({
               value={testDesc}
               onChange={(e) => setTestDesc(e.target.value)}
               placeholder="Describe the synthetic security event..."
-              className="sm:col-span-3 rounded-xl border border-[#B7FF35]/20 bg-[#050805] px-3 py-2 text-xs text-[#F5F7EF]"
+              className="sm:col-span-3 rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <div className="sm:col-span-3 flex justify-end">
               <button type="submit" disabled={submittingTest} className="lime-cta rounded-xl px-4 py-2 text-xs">
@@ -659,43 +709,103 @@ export function InvestigationPage({
           <SkeletonBlock className="h-44" />
           <SkeletonBlock className="h-96" />
         </div>
-      ) : !alert ? (
-        <EmptyState title="Select an incident" description="Choose an alert from the selector or Command Center." />
       ) : (
-        <>
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
+          {/* Sleek Left Vertical Alert Rail (no heavy boxes) */}
+          <aside className="xl:col-span-3 space-y-3 xl:border-r xl:border-[#00F0FF]/15 xl:pr-5">
+            <div className="flex items-center justify-between">
+              <SectionLabel className="text-[#00F0FF]">Alert Stream</SectionLabel>
+              <span className="text-[10px] font-mono text-[#94A3B8]">{railAlerts.length} shown</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(['ALL', 'HOSP', 'DENIED', 'PENDING'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setRailFilter(f)}
+                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
+                    railFilter === f
+                      ? 'bg-[#FCEE0A] text-[#07070B]'
+                      : 'border-b border-[#00F0FF]/25 text-[#94A3B8] hover:text-[#00F0FF]'
+                  }`}
+                >
+                  {f === 'HOSP' ? 'Live HOSP' : f}
+                </button>
+              ))}
+            </div>
+            <div className="max-h-[680px] overflow-y-auto divide-y divide-[#00F0FF]/10 pr-1">
+              {railAlerts.length === 0 ? (
+                <p className="py-4 text-xs text-[#94A3B8]">No alerts match this filter.</p>
+              ) : (
+                railAlerts.map((item) => {
+                  const active = item.alert_id === selectedAlertId;
+                  const denied = item.metadata?.outcome === 'denied';
+                  return (
+                    <button
+                      key={item.alert_id}
+                      type="button"
+                      onClick={() => onSelectAlert(item.alert_id)}
+                      className={`w-full text-left py-3 px-2.5 transition border-l-2 ${
+                        active
+                          ? 'border-[#FCEE0A] bg-[#FCEE0A]/[0.08]'
+                          : 'border-transparent hover:border-[#00F0FF]/50 hover:bg-[#00F0FF]/[0.04]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`font-mono text-[11px] font-bold truncate ${active ? 'text-[#FCEE0A]' : 'text-[#F5F7FA]'}`}>
+                          {item.alert_id.length > 18 ? `${item.alert_id.slice(0, 16)}…` : item.alert_id}
+                        </span>
+                        <span className={`text-[9px] font-bold uppercase ${denied ? 'text-[#FF3366]' : 'text-[#00F0FF]'}`}>
+                          {denied ? 'DENIED' : item.surface}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] text-[#94A3B8] truncate">{item.description}</div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* Main Open-Canvas Forensics Area */}
+          <div className="xl:col-span-9 space-y-8">
+            {!alert ? (
+              <EmptyState title="Select an incident" description="Choose an alert from the left rail or search by Event ID." />
+            ) : (
+              <>
           {/* Large Incident Identification Header + Floating Rule Signals */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
             <GlassCard elevated className="p-6 xl:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="text-2xl font-extrabold tracking-tight text-[#B7FF35]">{alert.alert_id}</span>
+                  <span className="text-2xl font-extrabold tracking-tight text-[#FCEE0A]">{alert.alert_id}</span>
                   <SurfaceBadge surface={alert.surface} />
                   <StatusPill status={data?.status || alert.status} />
                 </div>
                 <RiskBadge level={data?.hindsight?.risk_level || data?.stateless?.risk_level || alert.hindsight_risk || alert.stateless_risk} />
               </div>
 
-              <h2 className="mt-3 text-lg font-bold text-[#F5F7EF]">
+              <h2 className="mt-3 text-lg font-bold text-[#F5F7FA]">
                 {String((alert.metadata?.title as string) || alert.alert_id)}
               </h2>
-              <p className="mt-2 text-xs leading-relaxed text-[#929B88]">{alert.description}</p>
+              <p className="mt-2 text-xs leading-relaxed text-[#94A3B8]">{alert.description}</p>
 
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
-                <div className="rounded-xl bg-[#050805]/70 p-3">
+                <div className="rounded-xl bg-[#07070B]/70 p-3">
                   <SectionLabel>Account</SectionLabel>
-                  <div className="mt-1 font-semibold text-[#F5F7EF] truncate">{alert.account}</div>
+                  <div className="mt-1 font-semibold text-[#F5F7FA] truncate">{alert.account}</div>
                 </div>
-                <div className="rounded-xl bg-[#050805]/70 p-3">
+                <div className="rounded-xl bg-[#07070B]/70 p-3">
                   <SectionLabel>Application</SectionLabel>
-                  <div className="mt-1 font-semibold text-[#F5F7EF] truncate">{alert.app_id || '—'}</div>
+                  <div className="mt-1 font-semibold text-[#F5F7FA] truncate">{alert.app_id || '—'}</div>
                 </div>
-                <div className="rounded-xl bg-[#050805]/70 p-3">
+                <div className="rounded-xl bg-[#07070B]/70 p-3">
                   <SectionLabel>Destination</SectionLabel>
-                  <div className="mt-1 font-semibold text-[#F5F7EF] truncate">{alert.external_domain || 'Internal'}</div>
+                  <div className="mt-1 font-semibold text-[#F5F7FA] truncate">{alert.external_domain || 'Internal'}</div>
                 </div>
-                <div className="rounded-xl bg-[#050805]/70 p-3">
+                <div className="rounded-xl bg-[#07070B]/70 p-3">
                   <SectionLabel>Timestamp</SectionLabel>
-                  <div className="mt-1 font-semibold text-[#F5F7EF] truncate">{alert.timestamp.replace('T', ' ').slice(0, 19)}</div>
+                  <div className="mt-1 font-semibold text-[#F5F7FA] truncate">{alert.timestamp.replace('T', ' ').slice(0, 19)}</div>
                 </div>
               </div>
             </GlassCard>
@@ -711,17 +821,17 @@ export function InvestigationPage({
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-semibold ${
                         triggered
                           ? 'border-[#FF8A3D]/45 bg-[#FF8A3D]/15 text-[#FFA35C]'
-                          : 'border-[#929B88]/15 bg-[#050805]/70 text-[#929B88]'
+                          : 'border-[#94A3B8]/15 bg-[#07070B]/70 text-[#94A3B8]'
                       }`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${triggered ? 'bg-[#FFA35C]' : 'bg-[#929B88]/40'}`} />
+                      <span className={`h-1.5 w-1.5 rounded-full ${triggered ? 'bg-[#FFA35C]' : 'bg-[#94A3B8]/40'}`} />
                       {r.label}
                     </span>
                   );
                 })}
               </div>
               {ruleFlags && ruleFlags.suspicious_patterns.length > 0 && (
-                <div className="mt-4 space-y-1.5 text-xs text-[#E5FFB5]">
+                <div className="mt-4 space-y-1.5 text-xs text-[#00F0FF]">
                   {ruleFlags.suspicious_patterns.map((p, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFA35C]" />
@@ -734,26 +844,58 @@ export function InvestigationPage({
           </div>
 
           {data?.comparison && (
-            <div className="rounded-2xl border border-[#B7FF35]/30 bg-[#142000]/80 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <GitCompare className="h-4 w-4 text-[#B7FF35]" />
-                <span className="text-xs font-semibold text-[#F5F7EF]">{data.comparison.honest_comparison_note}</span>
+            <div className="forest-panel px-5 py-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <GitCompare className="h-4 w-4 text-[#FCEE0A]" />
+                  <span className="text-xs font-semibold text-[#F5F7FA]">{data.comparison.honest_comparison_note}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="bg-[#07070B]/70 px-2.5 py-1 text-[#94A3B8]">
+                    Direction: <strong className="text-[#FCEE0A] uppercase">{data.comparison.risk_direction}</strong>
+                  </span>
+                  <span className="bg-[#07070B]/70 px-2.5 py-1 text-[#94A3B8]">
+                    Backend: <strong className="text-[#00F0FF]">{data.memory_backend || 'local_fallback'}</strong>
+                  </span>
+                  <span className="bg-[#07070B]/70 px-2.5 py-1 text-[#94A3B8]">
+                    Budget:{' '}
+                    <strong className="text-[#FCEE0A]">
+                      {data.memory_is_live_hindsight
+                        ? `${(data.recall_budget || 'high').toUpperCase()} (${(data.recall_max_tokens ?? 3000).toLocaleString()})`
+                        : `${(data.recall_budget || 'high').toUpperCase()} · Fallback`}
+                    </strong>
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="rounded-lg bg-[#050805]/70 px-2.5 py-1 text-[#929B88]">
-                  Direction: <strong className="text-[#B7FF35]">{data.comparison.risk_direction}</strong>
-                </span>
-                <span className="rounded-lg bg-[#050805]/70 px-2.5 py-1 text-[#929B88]">
-                  Backend: <strong className="text-[#E5FFB5]">{data.memory_backend || 'local_fallback'}</strong>
-                </span>
-                <span className="rounded-lg bg-[#050805]/70 px-2.5 py-1 text-[#929B88]">
-                  Recall Budget:{' '}
-                  <strong className="text-[#B7FF35]">
-                    {data.memory_is_live_hindsight
-                      ? `${(data.recall_budget || 'high').toUpperCase()} (${(data.recall_max_tokens ?? 3000).toLocaleString()} tokens)`
-                      : `${(data.recall_budget || 'high').toUpperCase()} · Local Fallback`}
-                  </strong>
-                </span>
+
+              {/* Risk-Delta Meter: Stateless -> Hindsight */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-[#94A3B8]">
+                  <span>Stateless: <strong className="text-[#00F0FF]">{data.comparison.stateless_risk}</strong></span>
+                  <span>Hindsight: <strong className="text-[#FCEE0A]">{data.comparison.hindsight_risk}</strong></span>
+                </div>
+                <div className="relative h-2 w-full bg-[#07070B]/80 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#00F0FF] via-[#FCEE0A] to-[#FF003C] transition-all duration-500"
+                    style={{ width: `${((Math.max(statelessIdx, hindsightIdx) + 1) / 4) * 100}%` }}
+                  />
+                  <div
+                    className="absolute top-0 bottom-0 w-1 bg-[#00F0FF]"
+                    style={{ left: `${((statelessIdx + 1) / 4) * 100 - 1}%` }}
+                    title={`Stateless: ${data.comparison.stateless_risk}`}
+                  />
+                  <div
+                    className="absolute top-0 bottom-0 w-1.5 bg-[#FCEE0A] shadow-[0_0_10px_#FCEE0A]"
+                    style={{ left: `${((hindsightIdx + 1) / 4) * 100 - 1.5}%` }}
+                    title={`Hindsight: ${data.comparison.hindsight_risk}`}
+                  />
+                </div>
+                <div className="grid grid-cols-4 text-[9px] font-mono uppercase text-[#94A3B8]/80">
+                  <span>Low</span>
+                  <span className="text-center">Medium</span>
+                  <span className="text-center">High</span>
+                  <span className="text-right">Critical</span>
+                </div>
               </div>
             </div>
           )}
@@ -779,33 +921,33 @@ export function InvestigationPage({
             <GlassCard className="p-6 xl:col-span-5">
               <div className="flex items-center justify-between">
                 <SectionLabel>Historical Memory Connections</SectionLabel>
-                <span className="text-xs font-semibold text-[#B7FF35]">
+                <span className="text-xs font-semibold text-[#FCEE0A]">
                   {data?.recalled_memories?.length ?? 0} retrieved
                 </span>
               </div>
               {data?.recalled_memories && data.recalled_memories.length > 0 ? (
                 <div className="mt-4 space-y-3">
                   {data.recalled_memories.map((mem) => (
-                    <div key={mem.memory_id} className="rounded-2xl border border-[#B7FF35]/15 bg-[#050805]/75 p-3.5">
+                    <div key={mem.memory_id} className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/75 p-3.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#B7FF35]">{mem.incident_id}</span>
+                        <span className="text-xs font-bold text-[#FCEE0A]">{mem.incident_id}</span>
                         <div className="flex items-center gap-2">
                           {mem.analyst_verdict && (
-                            <span className="rounded-md bg-[#142000] px-2 py-0.5 text-[10px] font-semibold text-[#E5FFB5]">
+                            <span className="rounded-md bg-[#1E1C07] px-2 py-0.5 text-[10px] font-semibold text-[#00F0FF]">
                               {mem.analyst_verdict}
                             </span>
                           )}
                           {typeof mem.relevance_score === 'number' && (
-                            <span className="text-[11px] text-[#929B88]">{mem.relevance_score.toFixed(2)}</span>
+                            <span className="text-[11px] text-[#94A3B8]">{mem.relevance_score.toFixed(2)}</span>
                           )}
                         </div>
                       </div>
-                      <p className="mt-1.5 text-xs text-[#929B88] line-clamp-3">{mem.summary}</p>
+                      <p className="mt-1.5 text-xs text-[#94A3B8] line-clamp-3">{mem.summary}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="mt-4 text-xs text-[#929B88]">No historical memories retrieved for this alert.</p>
+                <p className="mt-4 text-xs text-[#94A3B8]">No historical memories retrieved for this alert.</p>
               )}
             </GlassCard>
 
@@ -816,7 +958,7 @@ export function InvestigationPage({
                 data.workflow_comparisons.some((wc) => wc.deviations && wc.deviations.length > 0) ? (
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-[#B7FF35]/15 text-[11px] uppercase text-[#929B88]">
+                      <tr className="border-b border-[#FCEE0A]/15 text-[11px] uppercase text-[#94A3B8]">
                         <th className="py-2 pr-3">Attribute</th>
                         <th className="py-2 px-3">Previous</th>
                         <th className="py-2 px-3">Current</th>
@@ -824,17 +966,17 @@ export function InvestigationPage({
                         <th className="py-2 pl-3">Evidence</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#B7FF35]/8">
+                    <tbody className="divide-y divide-[#FCEE0A]/8">
                       {data.workflow_comparisons.flatMap((wc) =>
                         (wc.deviations || []).map((dev, idx) => (
                           <tr key={`${wc.incident_id}-${idx}`}>
-                            <td className="py-3 pr-3 font-semibold text-[#F5F7EF]">{dev.attribute}</td>
-                            <td className="py-3 px-3 text-[#929B88]">{dev.baseline}</td>
-                            <td className="py-3 px-3 font-semibold text-[#B7FF35]">{dev.current}</td>
+                            <td className="py-3 pr-3 font-semibold text-[#F5F7FA]">{dev.attribute}</td>
+                            <td className="py-3 px-3 text-[#94A3B8]">{dev.baseline}</td>
+                            <td className="py-3 px-3 font-semibold text-[#FCEE0A]">{dev.current}</td>
                             <td className="py-3 px-3">
                               <RiskBadge level={dev.severity} />
                             </td>
-                            <td className="py-3 pl-3 text-[#929B88]">
+                            <td className="py-3 pl-3 text-[#94A3B8]">
                               [{wc.incident_id}] {dev.reason}
                             </td>
                           </tr>
@@ -843,7 +985,7 @@ export function InvestigationPage({
                     </tbody>
                   </table>
                 ) : (
-                  <p className="text-xs text-[#929B88]">No behavioural deviations observed against recalled baselines.</p>
+                  <p className="text-xs text-[#94A3B8]">No behavioural deviations observed against recalled baselines.</p>
                 )}
               </div>
             </GlassCard>
@@ -853,13 +995,13 @@ export function InvestigationPage({
           <GlassCard elevated className="p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <SectionLabel className="text-[#B7FF35]">Analyst Decision Interface</SectionLabel>
-                <p className="mt-1 text-xs text-[#929B88]">
+                <SectionLabel className="text-[#FCEE0A]">Analyst Decision Interface</SectionLabel>
+                <p className="mt-1 text-xs text-[#94A3B8]">
                   Advisory boundary enforced — ThreatMind never auto-locks accounts, blocks IPs, or modifies EHR data.
                 </p>
               </div>
               {alert.verdict && (
-                <span className="rounded-xl bg-[#B7FF35] px-3 py-1 text-xs font-bold text-[#050805]">
+                <span className="rounded-xl bg-[#FCEE0A] px-3 py-1 text-xs font-bold text-[#07070B]">
                   Verdict: {alert.verdict.verdict}
                 </span>
               )}
@@ -871,13 +1013,13 @@ export function InvestigationPage({
                 value={verdictNote}
                 onChange={(e) => setVerdictNote(e.target.value)}
                 placeholder="Document your forensic verification rationale..."
-                className="w-full rounded-xl border border-[#B7FF35]/20 bg-[#050805]/85 px-4 py-2.5 text-xs text-[#F5F7EF] placeholder-[#929B88] focus:border-[#B7FF35] focus:outline-none"
+                className="w-full rounded-xl border border-[#FCEE0A]/20 bg-[#07070B]/85 px-4 py-2.5 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-[#FCEE0A] focus:outline-none"
               />
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   disabled={savingVerdict}
                   onClick={() => handleVerdict('CONFIRMED_THREAT')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF4D4D]/45 bg-[#FF4D4D]/15 px-4 py-2 text-xs font-semibold text-[#FF6B6B] hover:bg-[#FF4D4D]/25 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF003C]/45 bg-[#FF003C]/15 px-4 py-2 text-xs font-semibold text-[#FF3366] hover:bg-[#FF003C]/25 disabled:opacity-50"
                 >
                   <ShieldAlert className="h-3.5 w-3.5" />
                   Confirmed Threat
@@ -901,7 +1043,10 @@ export function InvestigationPage({
               </div>
             </div>
           </GlassCard>
-        </>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
