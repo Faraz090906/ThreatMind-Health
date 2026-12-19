@@ -74,7 +74,8 @@ async def hospital_server_status(request: Request) -> JSONResponse:
         hosp = tm_api.get_hospital_service()
         account_count = 0
         try:
-            row = hosp._conn.execute("SELECT COUNT(*) FROM hospital_accounts").fetchone()
+            with hosp._transaction() as db:
+                row = db.execute("SELECT COUNT(*) FROM hospital_accounts").fetchone()
             account_count = int(row[0]) if row else 0
         except Exception:
             account_count = 0
