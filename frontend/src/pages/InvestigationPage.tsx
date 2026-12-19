@@ -375,7 +375,7 @@ export function InvestigationPage({
   const [verdictBanner, setVerdictBanner] = useState<string | null>(null);
   const [recallBudget, setRecallBudget] = useState<'low' | 'mid' | 'high'>('high');
   const [eventIdQuery, setEventIdQuery] = useState('');
-  const [railFilter, setRailFilter] = useState<'ALL' | 'HOSP' | 'DENIED' | 'PENDING'>('ALL');
+  const [railFilter, setRailFilter] = useState<'ANOMALIES' | 'ALL' | 'HOSP' | 'DENIED' | 'PENDING'>('ANOMALIES');
   const [showMemories, setShowMemories] = useState(false);
   const [showDiffs, setShowDiffs] = useState(false);
 
@@ -510,8 +510,17 @@ export function InvestigationPage({
   const railAlerts = [...alerts]
     .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
     .filter((a) => {
+      const outcome = String(a.metadata?.outcome || '').toLowerCase();
+      const injected = Boolean(a.metadata?.prompt_injection_detected);
+      const isRoutineAllowed =
+        a.alert_id.startsWith('HOSP-') &&
+        outcome === 'allowed' &&
+        !injected &&
+        !a.external_domain &&
+        (a.query_count ?? 0) < 25;
+      if (railFilter === 'ANOMALIES' && isRoutineAllowed) return false;
       if (railFilter === 'HOSP' && !a.alert_id.startsWith('HOSP-')) return false;
-      if (railFilter === 'DENIED' && a.metadata?.outcome !== 'denied') return false;
+      if (railFilter === 'DENIED' && outcome !== 'denied') return false;
       if (railFilter === 'PENDING' && a.status !== 'PENDING') return false;
       const q = eventIdQuery.trim().toLowerCase();
       if (q && !`${a.alert_id} ${a.surface} ${a.account} ${a.description}`.toLowerCase().includes(q)) {
@@ -708,7 +717,7 @@ export function InvestigationPage({
               <span className="text-[10px] font-mono text-[#94A3B8]">{railAlerts.length} shown</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {(['ALL', 'HOSP', 'DENIED', 'PENDING'] as const).map((f) => (
+              {(['ANOMALIES', 'ALL', 'HOSP', 'DENIED', 'PENDING'] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
@@ -716,7 +725,7 @@ export function InvestigationPage({
                   className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
                     railFilter === f
                       ? 'bg-[#FCEE0A] text-[#07070B]'
-                      : 'border-b border-[#00F0FF]/25 text-[#94A3B8] hover:text-[#00F0FF]'
+                      : 'border-b border-white/15 text-[#94A3B8] hover:text-[#00F0FF]'
                   }`}
                 >
                   {f === 'HOSP' ? 'Live HOSP' : f}

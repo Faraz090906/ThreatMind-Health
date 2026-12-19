@@ -1,5 +1,39 @@
 # ThreatMind Health
 
+Healthcare Cybersecurity SOC Platform paired with a standalone **MetroHealth Clinical Portal**, combining deterministic detection rules, **Hindsight** persistent agent memory, **Groq** dual-mode AI investigations, and human-in-the-loop analyst control.
+
+## Dual-Server Quickstart (Two Separate Websites)
+
+### 1. One-Time Local Setup
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env   # add GROQ_API_KEY and HINDSIGHT_API_KEY locally
+.\.venv\Scripts\python.exe -m scripts.seed_hospital_demo --db data/threatmind.db --seed 42
+```
+
+### 2. Terminal 1 — ThreatMind Health SOC (`http://127.0.0.1:8000`)
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+```
+
+### 3. Terminal 2 — MetroHealth Hospital Portal (`http://127.0.0.1:8001`)
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn hospital_app.backend.main:app --host 127.0.0.1 --port 8001
+```
+
+## Architecture
+- **`backend/`** — ThreatMind SOC backend (`api.py`, `rules.py`, `schemas.py`, `service.py`, `storage.py`).
+- **`frontend/`** — ThreatMind Health React SOC UI (open-canvas Cyberpunk HUD, progressive-disclosure Investigation Center with `ANOMALIES` alert stream filter & Risk-Delta Meter, Memory Intelligence graph, Attack Timeline, Evaluation, Settings).
+- **`hospital_app/backend/`** — Standalone Hospital backend (`hospital_service.py`, `hospital_chat.py`, `hospital_runtime.py`, `hospital_schemas.py`, `hospital_catalog_builder.py`, `main.py`).
+- **`hospital_app/frontend/`** — Standalone MetroHealth clinic website with readable patient records, interactive symptom/consultation forms, per-account profile photos, and a floating bottom-right role-aware AI Assistant (Markdown tables, clinical callout boxes, status pills, 503 local fallback, and 1-click SOC alert deep-links).
+- **`memory.py`** — Hindsight Cloud integration (`retain`, split `recall`, `reflect` with isolated `asyncio.run` client lifecycle, and SQLite `local_fallback`).
+
+## Running Tests
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+
 **ThreatMind Health** is an advisory Healthcare SOC & Clinical AI Security Investigation Agent powered by **[Hindsight](https://hindsight.vectorize.io/) persistent memory** and **Groq**. It detects quiet, multi-step Protected Health Information (PHI) theft across clinical AI chatbots, integrated health apps, EHR databases, identity systems, and outbound APIs—while learning from analyst-confirmed threats and verified hospital false positives.
 
 ---

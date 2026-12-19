@@ -384,8 +384,66 @@ async function openPatient(patientId) {
       chart.record?.full_name ||
       summary?.full_name ||
       patientId;
+    const role = String(state.user?.role || '').toUpperCase();
+    let actionHtml = '';
+    if (role === 'PATIENT') {
+      actionHtml = `
+        <div class="record-section">
+          <h4>Report a New Symptom</h4>
+          <form id="symptomForm" class="auth-form" style="margin-top:8px;">
+            <input id="symText" type="text" placeholder="Describe your symptom (e.g. mild headache)" required />
+            <div class="btn-row">
+              <select id="symSev" class="inline-input">
+                <option value="mild">Mild</option>
+                <option value="moderate" selected>Moderate</option>
+                <option value="severe">Severe</option>
+              </select>
+              <button type="submit" class="btn btn-primary btn-sm">Submit Symptom</button>
+            </div>
+          </form>
+        </div>`;
+    } else if (['DOCTOR', 'SURGEON', 'NURSE'].includes(role)) {
+      actionHtml = `
+        <div class="record-section">
+          <h4>Add Consultation Note</h4>
+          <form id="consultForm" class="auth-form" style="margin-top:8px;">
+            <input id="conComplaint" type="text" placeholder="Chief complaint (e.g. Follow-up review)" required />
+            <input id="conNotes" type="text" placeholder="Clinical notes" required />
+            <input id="conFollowup" type="text" placeholder="Follow-up instructions (optional)" />
+            <button type="submit" class="btn btn-primary btn-sm" style="width:fit-content;">Save Consultation</button>
+          </form>
+        </div>`;
+    }
+
     $('#chartTitle').textContent = displayName;
-    $('#chartBody').innerHTML = renderReadableRecord(chart.record, summary);
+    $('#chartBody').innerHTML = renderReadableRecord(chart.record, summary) + actionHtml;
+    $('#symptomForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch('/api/hospital/symptoms', {
+          method: 'POST',
+          body: JSON.stringify({ symptoms: $('#symText').value.trim(), severity: $('#symSev').value }),
+        });
+        showToast('Symptom submitted to your medical record.', 'ok');
+        openPatient(patientId);
+      } catch (err) { showToast(err.message, 'alert'); }
+    });
+    $('#consultForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch(`/api/hospital/patients/${encodeURIComponent(patientId)}/consultations`, {
+          method: 'POST',
+          body: JSON.stringify({
+            chief_complaint: $('#conComplaint').value.trim(),
+            clinical_notes: $('#conNotes').value.trim(),
+            followup_instructions: $('#conFollowup').value.trim(),
+            released: true,
+          }),
+        });
+        showToast('Consultation note saved to patient record.', 'ok');
+        openPatient(patientId);
+      } catch (err) { showToast(err.message, 'alert'); }
+    });
     $('#toggleRawBtn').classList.remove('hidden');
     if (state.rawVisible) loadRawFhir();
   } catch (err) {
