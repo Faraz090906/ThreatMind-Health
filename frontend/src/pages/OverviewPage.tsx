@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Activity,
@@ -40,7 +40,8 @@ import {
   StatusPill,
   SurfaceBadge,
 } from '../components/UIPrimitives';
-import type { AlertSummary, DashboardSummary, RiskLevel, Surface } from '../types/api';
+import { api } from '../lib/api';
+import type { AlertSummary, ChatbotSummaryItem, DashboardSummary, RiskLevel, Surface } from '../types/api';
 
 const SURFACE_META: Array<{
   id: Surface;
@@ -184,6 +185,31 @@ export function OverviewPage({
   const [page, setPage] = useState(1);
   const [seeding, setSeeding] = useState(false);
   const pageSize = 10;
+
+  const [chatSummaries, setChatSummaries] = useState<ChatbotSummaryItem[]>([]);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatRoleFilter, setChatRoleFilter] = useState<string>('ALL');
+  const [chatFlaggedOnly, setChatFlaggedOnly] = useState(false);
+
+  const loadChatSummaries = useCallback(async () => {
+    setChatLoading(true);
+    try {
+      const res = await api.getChatSummaries({
+        limit: 30,
+        role: chatRoleFilter,
+        flaggedOnly: chatFlaggedOnly,
+      });
+      setChatSummaries(res.summaries || []);
+    } catch {
+      setChatSummaries([]);
+    } finally {
+      setChatLoading(false);
+    }
+  }, [chatRoleFilter, chatFlaggedOnly]);
+
+  useEffect(() => {
+    void loadChatSummaries();
+  }, [loadChatSummaries, lastUpdated]);
 
   const effectiveSearch = (localSearch || globalSearch).trim().toLowerCase();
 
@@ -703,6 +729,180 @@ export function OverviewPage({
             </button>
           </div>
         </div>
+      </GlassCard>
+
+      {/* Privacy-Minimized Clinical Chatbot Summaries */}
+      <GlassCard className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <SectionLabel>Chatbot Interaction Summaries</SectionLabel>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#00F0FF]/30 bg-[#00F0FF]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#00F0FF]">
+                <ShieldCheck className="h-3 w-3" /> Privacy-Minimized · Zero Raw PHI
+              </span>
+            </div>
+            <div className="mt-1 text-xs text-[#94A3B8]">
+              Live sanitized telemetry across all hospital roles (hashed account refs, tools invoked, Hindsight recall/retention, and linked SOC alerts).
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={chatRoleFilter}
+              onChange={(e) => setChatRoleFilter(e.target.value)}
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+            >
+              <option value="ALL">All Roles</option>
+              <option value="PATIENT">PATIENT</option>
+              <option value="DOCTOR">DOCTOR</option>
+              <option value="SURGEON">SURGEON</option>
+              <option value="NURSE">NURSE</option>
+              <option value="PHARMACIST">PHARMACIST</option>
+              <option value="LAB_TECH">LAB_TECH</option>
+              <option value="RADIOLOGIST">RADIOLOGIST</option>
+              <option value="RECEPTIONIST">RECEPTIONIST</option>
+              <option value="INVENTORY_MANAGER">INVENTORY_MANAGER</option>
+              <option value="HOSPITAL_ADMIN">HOSPITAL_ADMIN</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setChatFlaggedOnly((v) => !v)}
+              className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                chatFlaggedOnly
+                  ? 'border-[#FF003C]/50 bg-[#FF003C]/15 text-[#FF3366]'
+                  : 'border-white/10 bg-[#07070B] text-[#94A3B8] hover:text-[#F5F7FA]'
+              }`}
+            >
+              {chatFlaggedOnly ? 'Flagged / Denied Only' : 'All Interactions'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void loadChatSummaries()}
+              disabled={chatLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs font-medium text-[#F5F7FA] hover:border-white/25 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${chatLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        {chatLoading && chatSummaries.length === 0 ? (
+          <div className="mt-5 space-y-2.5">
+            <SkeletonBlock className="h-10 w-full" />
+            <SkeletonBlock className="h-10 w-full" />
+          </div>
+        ) : chatSummaries.length === 0 ? (
+          <div className="mt-5">
+            <EmptyState
+              title="No chatbot interaction summaries yet"
+              description="Send a message in the Hospital Portal chatbot (or clear the role/flagged filters) to see sanitized interaction telemetry here."
+            />
+          </div>
+        ) : (
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-[#94A3B8]">
+                  <th className="py-3 pr-3">Timestamp</th>
+                  <th className="py-3 px-3">Role · Actor Ref</th>
+                  <th className="py-3 px-3">Sanitized Summary</th>
+                  <th className="py-3 px-3">Auth · Flags</th>
+                  <th className="py-3 px-3">Hindsight · Groq</th>
+                  <th className="py-3 px-3">Tools · Latency</th>
+                  <th className="py-3 pl-3 text-right">Linked Alert</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/8">
+                {chatSummaries.map((item) => {
+                  const isDenied = item.authorization_result !== 'allowed';
+                  const hasFlags = item.security_flags && item.security_flags.length > 0;
+                  return (
+                    <tr key={item.request_id} className="hover:bg-white/[0.02] transition-colors">
+                      <td className="py-3 pr-3 whitespace-nowrap text-[#94A3B8]">
+                        {item.timestamp.replace('T', ' ').slice(0, 19)}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="font-semibold text-[#F5F7FA]">{item.role}</div>
+                        <div className="text-[11px] text-[#94A3B8] font-mono">
+                          {item.account_ref} · {item.department || 'General'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 max-w-md">
+                        <div className="text-[#F5F7FA] leading-snug">{item.summary}</div>
+                        <div className="mt-0.5 text-[11px] text-[#94A3B8]">
+                          Intent: <span className="text-[#00F0FF]">{item.intent}</span>
+                          {item.workflow_type ? ` · Workflow: ${item.workflow_type}` : ''}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span
+                          className={`inline-flex rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            isDenied
+                              ? 'border border-[#FF003C]/40 bg-[#FF003C]/15 text-[#FF3366]'
+                              : 'border border-[#FCEE0A]/30 bg-[#FCEE0A]/10 text-[#FCEE0A]'
+                          }`}
+                        >
+                          {item.authorization_result}
+                        </span>
+                        {hasFlags && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {item.security_flags.map((flag) => (
+                              <span
+                                key={flag}
+                                className="rounded bg-[#FF8A3D]/15 px-1.5 py-0.5 text-[10px] font-mono text-[#FF8A3D]"
+                              >
+                                {flag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap text-[11px] text-[#94A3B8]">
+                        <div>
+                          Recall:{' '}
+                          <span className={item.memory_recalled ? 'text-[#FCEE0A] font-semibold' : 'text-[#94A3B8]'}>
+                            {item.memory_recall_status || (item.memory_recalled ? 'recalled' : 'skipped')}
+                          </span>
+                        </div>
+                        <div>
+                          Retain: <span className="text-[#00F0FF]">{item.retention_status || 'n/a'}</span>
+                        </div>
+                        <div className="text-[10px] text-[#64748B]">
+                          Groq:{item.groq_calls} · HS:{item.hindsight_calls}
+                          {item.cache_hit ? ' · Cache' : ''}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-[11px] text-[#94A3B8]">
+                        <div className="font-mono text-[#F5F7FA]">
+                          {item.tools_invoked.length > 0 ? item.tools_invoked.join(', ') : '—'}
+                        </div>
+                        <div className="text-[10px] text-[#64748B]">{Math.round(item.latency_ms)} ms</div>
+                      </td>
+                      <td className="py-3 pl-3 text-right whitespace-nowrap">
+                        {item.linked_alert_id ? (
+                          <button
+                            type="button"
+                            onClick={() => onInvestigate(item.linked_alert_id)}
+                            className="lime-ghost-btn inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-semibold"
+                          >
+                            <Activity className="h-3 w-3 text-[#FCEE0A]" />
+                            {item.linked_alert_id}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-[#64748B]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </GlassCard>
     </div>
   );

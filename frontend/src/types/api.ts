@@ -247,3 +247,26 @@ export interface SettingsStatusResponse {
     hindsight_base_url: string;
   };
 }
+
+export interface ChatbotSummaryItem {
+  request_id: string;
+  timestamp: string;
+  account_ref: string;
+  role: string;
+  department: string;
+  intent: string;
+  workflow_type: string;
+  summary: string;
+  tools_invoked: string[];
+  authorization_result: string;
+  memory_recalled: boolean;
+  memory_recall_status: string;
+  retention_status: string;
+  cache_hit: boolean;
+  groq_calls: number;
+  hindsight_calls: number;
+  security_flags: string[];
+  linked_alert_id: string;
+  response_status: string;
+  latency_ms: number;
+}

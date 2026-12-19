@@ -1,5 +1,6 @@
 import type {
   AlertSummary,
+  ChatbotSummaryItem,
   DashboardSummary,
   DualInvestigationPayload,
   MemoryGraphResponse,
@@ -58,6 +59,16 @@ export const api = {
   reflectMemory: (query = '') => request<Reflection>('/memory/reflect', { query }),
   seedMemory: () => request<{ seeded_count: number; status: MemoryStatusResponse }>('/memory/seed', {}),
   getSettings: () => request<SettingsStatusResponse>('/settings'),
+  getChatSummaries: (opts?: { limit?: number; role?: string; flaggedOnly?: boolean }) => {
+    const params = new URLSearchParams();
+    if (opts?.limit) params.set('limit', String(opts.limit));
+    if (opts?.role && opts.role !== 'ALL') params.set('role', opts.role);
+    if (opts?.flaggedOnly) params.set('flagged_only', 'true');
+    const qs = params.toString();
+    return request<{ summaries: ChatbotSummaryItem[]; total: number }>(
+      `/soc/chat-summaries${qs ? `?${qs}` : ''}`,
+    );
+  },
   getEval: () =>
     request<{
       saved_eval: Record<string, unknown> | null;

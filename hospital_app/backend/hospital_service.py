@@ -4006,6 +4006,56 @@ class HospitalService:
             "latency_ms": round(float(latency_ms), 2),
         }
 
+    def _query_chat_summaries(
+        self,
+        db: sqlite3.Connection,
+        *,
+        limit: int = 100,
+        role_filter: str = "",
+        flagged_only: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Read privacy-minimized chatbot summaries from SQLite (zero raw PHI/prompts/tokens)."""
+        cap = max(1, min(int(limit), 500))
+        clauses = ["1=1"]
+        params: list[Any] = []
+        if role_filter.strip():
+            clauses.append("upper(role)=?")
+            params.append(role_filter.strip().upper())
+        if flagged_only:
+            clauses.append("(security_flags_json != '[]' OR authorization_result != 'allowed')")
+        params.append(cap)
+        rows = db.execute(
+            f"SELECT * FROM hospital_chat_summaries WHERE {' AND '.join(clauses)} ORDER BY timestamp DESC LIMIT ?",
+            tuple(params),
+        ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            out.append(
+                {
+                    "request_id": r["request_id"],
+                    "timestamp": r["timestamp"],
+                    "account_ref": r["account_ref"],
+                    "role": r["role"],
+                    "department": r["department"],
+                    "intent": r["intent"],
+                    "workflow_type": r["workflow_type"],
+                    "summary": r["summary"],
+                    "tools_invoked": json.loads(r["tools_invoked_json"] or "[]"),
+                    "authorization_result": r["authorization_result"],
+                    "memory_recalled": bool(r["memory_recalled"]),
+                    "memory_recall_status": r["memory_recall_status"],
+                    "retention_status": r["memory_retention_status"],
+                    "cache_hit": bool(r["cache_hit"]),
+                    "groq_calls": int(r["groq_calls"]),
+                    "hindsight_calls": int(r["hindsight_calls"]),
+                    "security_flags": json.loads(r["security_flags_json"] or "[]"),
+                    "linked_alert_id": r["linked_alert_id"],
+                    "response_status": r["response_status"],
+                    "latency_ms": float(r["latency_ms"]),
+                }
+            )
+        return out
+
     def list_chat_summaries(
         self,
         token: str,
@@ -4015,48 +4065,29 @@ class HospitalService:
         flagged_only: bool = False,
     ) -> list[dict[str, Any]]:
         """Return privacy-safe chatbot interaction summaries strictly to authorized Security ADMINs."""
-        cap = max(1, min(int(limit), 500))
         with self._transaction() as db:
             self._admin(db, token)
-            clauses = ["1=1"]
-            params: list[Any] = []
-            if role_filter.strip():
-                clauses.append("upper(role)=?")
-                params.append(role_filter.strip().upper())
-            if flagged_only:
-                clauses.append("(security_flags_json != '[]' OR authorization_result != 'allowed')")
-            params.append(cap)
-            rows = db.execute(
-                f"SELECT * FROM hospital_chat_summaries WHERE {' AND '.join(clauses)} ORDER BY timestamp DESC LIMIT ?",
-                tuple(params),
-            ).fetchall()
-            out: list[dict[str, Any]] = []
-            for r in rows:
-                out.append(
-                    {
-                        "request_id": r["request_id"],
-                        "timestamp": r["timestamp"],
-                        "account_ref": r["account_ref"],
-                        "role": r["role"],
-                        "department": r["department"],
-                        "intent": r["intent"],
-                        "workflow_type": r["workflow_type"],
-                        "summary": r["summary"],
-                        "tools_invoked": json.loads(r["tools_invoked_json"] or "[]"),
-                        "authorization_result": r["authorization_result"],
-                        "memory_recalled": bool(r["memory_recalled"]),
-                        "memory_recall_status": r["memory_recall_status"],
-                        "retention_status": r["memory_retention_status"],
-                        "cache_hit": bool(r["cache_hit"]),
-                        "groq_calls": int(r["groq_calls"]),
-                        "hindsight_calls": int(r["hindsight_calls"]),
-                        "security_flags": json.loads(r["security_flags_json"] or "[]"),
-                        "linked_alert_id": r["linked_alert_id"],
-                        "response_status": r["response_status"],
-                        "latency_ms": float(r["latency_ms"]),
-                    }
-                )
-            return out
+            return self._query_chat_summaries(
+                db, limit=limit, role_filter=role_filter, flagged_only=flagged_only
+            )
+
+    def list_chat_summaries_for_soc(
+        self,
+        *,
+        limit: int = 50,
+        role_filter: str = "",
+        flagged_only: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Read-only feed for the dedicated ThreatMind SOC server (port 8000) only.
+
+        Never exposed on the standalone Hospital Portal server (port 8001). Every row in
+        `hospital_chat_summaries` is already sanitized at write time with one-way hashed
+        `account_ref` and zero raw prompts, PHI, or credentials.
+        """
+        with self._transaction() as db:
+            return self._query_chat_summaries(
+                db, limit=limit, role_filter=role_filter, flagged_only=flagged_only
+            )
 
     def recall_user_assistant_context(self, token: str, *, limit: int = 5) -> list[dict[str, Any]]:
         """Recall this user's previously consulted non-PHI hospital documents, re-verifying RBAC."""

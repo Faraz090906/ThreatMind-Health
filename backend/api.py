@@ -923,6 +923,23 @@ async def hospital_soc_chat_summaries(request: Request) -> JSONResponse:
         return _error_response(exc)
 
 
+async def soc_chat_summaries(request: Request) -> JSONResponse:
+    """SOC-server-only read-only feed of privacy-minimized chatbot interaction summaries."""
+    try:
+        limit = int(request.query_params.get("limit", "50"))
+        role_filter = request.query_params.get("role", "")
+        flagged_only = request.query_params.get("flagged_only", "false").lower() == "true"
+        items = await asyncio.to_thread(
+            get_hospital_service().list_chat_summaries_for_soc,
+            limit=limit,
+            role_filter=role_filter,
+            flagged_only=flagged_only,
+        )
+        return JSONResponse({"summaries": items, "total": len(items)})
+    except Exception as exc:
+        return _error_response(exc)
+
+
 async def hospital_chat_capabilities(request: Request) -> JSONResponse:
     """Return server-enforced chatbot scopes plus automatic role-aware welcome greeting."""
     try:
@@ -1457,6 +1474,7 @@ routes = [
     Route("/api/integrations/status", integrations_status, methods=["GET"]),
     Route("/api/integrations/band/handoff/{alert_id}", integrations_band_handoff, methods=["POST"]),
     Route("/api/integrations/hermes/query", integrations_hermes_query, methods=["POST"]),
+    Route("/api/soc/chat-summaries", soc_chat_summaries, methods=["GET"]),
     Route("/api/eval", get_eval_results, methods=["GET"]),
     Route("/api/eval/run", run_eval_endpoint, methods=["POST"]),
     Route("/api/settings", settings_status, methods=["GET"]),

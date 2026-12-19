@@ -233,6 +233,19 @@ def test_chatbot_summaries_privacy_sanitized_admin_only_and_linked_to_alerts(upg
     assert "prompt_override" in blk["security_flags"]
     assert blk["linked_alert_id"].startswith("HOSP-")
 
+    # Dedicated ThreatMind SOC UI feed (/api/soc/chat-summaries) returns the same sanitized data
+    soc_feed = client.get("/api/soc/chat-summaries?role=SURGEON&limit=20")
+    assert soc_feed.status_code == 200
+    soc_items = soc_feed.json()["summaries"]
+    assert any(x["request_id"] == ok_req_id for x in soc_items)
+    assert secret_phrase not in json.dumps(soc_items)
+    assert "Aarav Sharma" not in json.dumps(soc_items)
+
+    # Confirm standalone Hospital Portal server (port 8001) does NOT mount /api/soc/chat-summaries
+    from hospital_app.backend import main as hospital_main
+    hosp_paths = {getattr(r, "path", "") for r in hospital_main.routes}
+    assert "/api/soc/chat-summaries" not in hosp_paths
+
 
 # ── 4. End-to-End Verification of All 4 Security Surfaces ─────────────────────
 def test_all_four_security_surfaces_alert_generation_triage_and_correlation(upgrade_env):
