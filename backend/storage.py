@@ -36,7 +36,9 @@ from backend.schemas import (
     utc_now,
 )
 
-DEFAULT_DB_PATH = Path("data/threatmind.db")
+# Anchor default SQLite path to repo root so both SOC (port 8000) and Hospital Portal (port 8001)
+# always share the exact same database regardless of the directory uvicorn is launched from.
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "threatmind.db"
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS alerts (
@@ -119,10 +121,11 @@ class Storage:
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
 
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON;")
         if self.db_path != ":memory:":
+            self._conn.execute("PRAGMA busy_timeout = 10000;")
             self._conn.execute("PRAGMA journal_mode = WAL;")
             self._conn.execute("PRAGMA synchronous = NORMAL;")
         self._init_db()

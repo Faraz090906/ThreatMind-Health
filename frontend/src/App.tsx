@@ -53,9 +53,11 @@ export function App() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [globalSearch, setGlobalSearch] = useState('');
 
-  const refreshData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const refreshData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [dash, list] = await Promise.all([api.getDashboard(), api.getAlerts()]);
       setSummary(dash);
@@ -63,18 +65,44 @@ export function App() {
       setLastUpdated(new Date());
       if (list.alerts.length > 0) {
         setSelectedAlertId((prev) =>
-          list.alerts.some((a) => a.alert_id === prev) ? prev : list.alerts[0].alert_id,
+          prev && list.alerts.some((a) => a.alert_id === prev) ? prev : list.alerts[0].alert_id,
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach ThreatMind backend API.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Unable to reach ThreatMind backend API.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void refreshData();
+    void refreshData(false);
+  }, [refreshData]);
+
+  // Live cross-tab sync: auto-poll every 5s while visible & immediately on tab focus
+  // so alerts generated in the Hospital Portal (port 8001) appear in ThreatMind SOC immediately.
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshData(true);
+      }
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshData(true);
+      }
+    }, 5000);
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [refreshData]);
 
   const handleOpenInvestigation = (alertId: string) => {
@@ -112,7 +140,9 @@ export function App() {
                 error={error}
                 lastUpdated={lastUpdated}
                 globalSearch={globalSearch}
-                onRefresh={refreshData}
+                onRefresh={() => {
+                  void refreshData(false);
+                }}
                 onInvestigate={handleOpenInvestigation}
                 onSeedMemory={handleSeedMemory}
                 onOpenMemory={() => setPage('memory')}
@@ -124,8 +154,8 @@ export function App() {
                 alerts={alerts}
                 selectedAlertId={selectedAlertId}
                 onSelectAlert={setSelectedAlertId}
-                onAlertCreated={refreshData}
-                onVerdictSaved={refreshData}
+                onAlertCreated={() => refreshData(true)}
+                onVerdictSaved={() => refreshData(true)}
               />
             )}
 

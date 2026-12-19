@@ -158,9 +158,23 @@ async def health(request: Request) -> JSONResponse:
     return JSONResponse(await asyncio.to_thread(_work))
 
 
+def _flush_pending_hospital_alerts() -> None:
+    """Ensure any undelivered hospital_outbox rows are synced into ThreatMind's alerts table."""
+    try:
+        hosp = get_hospital_service()
+        if hosp._pending_outbox_count() > 0:
+            hosp.flush_security_events()
+    except Exception:
+        pass
+
+
 async def dashboard_summary(request: Request) -> JSONResponse:
     try:
-        return JSONResponse(await asyncio.to_thread(get_service().get_dashboard_summary))
+        def _work():
+            _flush_pending_hospital_alerts()
+            return get_service().get_dashboard_summary()
+
+        return JSONResponse(await asyncio.to_thread(_work))
     except Exception as exc:
         return _error_response(exc)
 
@@ -169,7 +183,12 @@ async def list_alerts(request: Request) -> JSONResponse:
     try:
         surface = request.query_params.get("surface") or None
         status = request.query_params.get("status") or None
-        alerts = await asyncio.to_thread(get_service().list_alerts, surface=surface, status=status)
+
+        def _work():
+            _flush_pending_hospital_alerts()
+            return get_service().list_alerts(surface=surface, status=status)
+
+        alerts = await asyncio.to_thread(_work)
         return JSONResponse({"alerts": alerts, "total": len(alerts)})
     except Exception as exc:
         return _error_response(exc)
@@ -187,7 +206,15 @@ async def create_alert(request: Request) -> JSONResponse:
 async def get_alert(request: Request) -> JSONResponse:
     try:
         alert_id = request.path_params["alert_id"]
-        alert = await asyncio.to_thread(get_service().get_alert, alert_id)
+
+        def _work():
+            alert = get_service().get_alert(alert_id)
+            if alert is None:
+                _flush_pending_hospital_alerts()
+                alert = get_service().get_alert(alert_id)
+            return alert
+
+        alert = await asyncio.to_thread(_work)
         if alert is None:
             return JSONResponse({"detail": f"Alert '{alert_id}' not found."}, status_code=404)
         return JSONResponse(alert)
@@ -204,6 +231,9 @@ async def get_investigation(request: Request) -> JSONResponse:
             dual = svc.get_dual_investigation(alert_id)
             if dual is None:
                 alert = svc.get_alert(alert_id)
+                if alert is None:
+                    _flush_pending_hospital_alerts()
+                    alert = svc.get_alert(alert_id)
                 if alert is None:
                     return None
                 return {"alert_id": alert_id, "investigated": False, "alert": alert}

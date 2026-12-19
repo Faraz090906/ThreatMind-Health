@@ -537,11 +537,12 @@ class HospitalService:
     def __init__(self, db_path: str | Path, soc: Any = None, *, owns_soc: bool = False) -> None:
         if str(db_path) != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(str(db_path), check_same_thread=False)
+        self._db = sqlite3.connect(str(db_path), timeout=30.0, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON;")
-        # Enable WAL mode on file-backed SQLite DBs for high concurrency at 1,000+ user scale.
+        # Enable WAL mode & busy_timeout on file-backed SQLite DBs for dual-server concurrency.
         if str(db_path) != ":memory:":
+            self._db.execute("PRAGMA busy_timeout = 10000;")
             self._db.execute("PRAGMA journal_mode = WAL;")
             self._db.execute("PRAGMA synchronous = NORMAL;")
         self._lock = threading.RLock()
