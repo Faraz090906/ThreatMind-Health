@@ -30,6 +30,6 @@
     "vite": "^6.4.6"
   },
   "overrides": {
-    "rollup": "npm:@rollup/wasm-node@^4.34.0"
+    "rollup": "npm:@rollup/wasm-node@^4.71.1"
   }
 }
