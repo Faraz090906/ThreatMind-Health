@@ -92,13 +92,16 @@ def seed_hospital_demo(
         staff_id = hospital.create_staff(admin, "staff.demo", password, "STAFF", "General Medicine")
         hospital.approve_staff(admin, staff_id)
 
-        # Optional full 9-role hospital roster (Surgeon, Pharmacist, Lab Staff, Inventory Manager, Hospital Admin).
+        # Optional full 11-role hospital roster (Surgeon, Pharmacist, Lab Staff, Radiologist,
+        # Receptionist, Inventory Manager, Hospital Admin).
         extra_role_ids: dict[str, str] = {}
         if include_all_roles:
             role_specs = [
                 ("surgeon_id", "surgeon.demo", "SURGEON", "Surgery"),
                 ("pharmacist_id", "pharmacist.demo", "PHARMACIST", "Pharmacy"),
                 ("lab_staff_id", "lab.demo", "LAB_STAFF", "Laboratory"),
+                ("radiologist_id", "radiologist.demo", "RADIOLOGIST", "Radiology"),
+                ("receptionist_id", "receptionist.demo", "RECEPTIONIST", "Front Desk"),
                 ("inventory_manager_id", "inventory.demo", "INVENTORY_MANAGER", "Materials Management"),
                 ("hospital_admin_id", "hospital.admin", "HOSPITAL_ADMIN", "Hospital Administration"),
             ]
@@ -262,7 +265,7 @@ def seed_hospital_demo(
             # so authorization denials and cross-patient BOLA attempts can be demonstrated cleanly).
             hospital.assign_patient(admin, doctor_id, patient["patient_id"])
             hospital.assign_patient(admin, nurse_id, patient["patient_id"])
-            for role_key in ("surgeon_id", "pharmacist_id", "lab_staff_id"):
+            for role_key in ("surgeon_id", "pharmacist_id", "lab_staff_id", "radiologist_id"):
                 if role_key in extra_role_ids:
                     hospital.assign_patient(admin, extra_role_ids[role_key], patient["patient_id"])
 

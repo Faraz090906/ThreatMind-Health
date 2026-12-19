@@ -106,12 +106,11 @@ export function HospitalPortalPage() {
     setChatHistory([]);
   };
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user || !question.trim()) return;
+  const sendQuestion = async (rawQ: string) => {
+    if (!user || !rawQ.trim()) return;
     setChatBusy(true);
     setChatError(null);
-    const q = question.trim();
+    const q = rawQ.trim();
     try {
       const res = await hospitalApi.chat(user.token, {
         patient_id: selectedPatient || null,
@@ -126,6 +125,11 @@ export function HospitalPortalPage() {
     } finally {
       setChatBusy(false);
     }
+  };
+
+  const handleAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendQuestion(question);
   };
 
   const loadChart = async () => {
@@ -348,6 +352,29 @@ export function HospitalPortalPage() {
           {chatError && <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-300">{chatError}</div>}
 
           <div className="space-y-3">
+            {chatHistory.length === 0 && user && (
+              <div className="rounded-xl border border-[#B7FF35]/25 bg-black/30 p-3 text-xs space-y-2.5">
+                <div className="text-[#F5F7EF] whitespace-pre-wrap">
+                  {caps?.welcome_message ??
+                    `Hello ${user.username}! I'm your ThreatMind Health assistant (${user.role}, ${user.department}). How may I help you today?`}
+                </div>
+                {caps?.suggested_followups && caps.suggested_followups.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {caps.suggested_followups.map((s, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        disabled={chatBusy}
+                        onClick={() => void sendQuestion(s)}
+                        className="rounded-lg border border-[#B7FF35]/40 bg-[#B7FF35]/10 px-2.5 py-1 text-[11px] text-[#B7FF35] hover:bg-[#B7FF35]/20 disabled:opacity-50"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {chatHistory.map((item, idx) => (
               <div key={idx} className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs space-y-2">
                 <div className="font-semibold text-[#B7FF35]">You: {item.q}</div>
@@ -377,6 +404,21 @@ export function HospitalPortalPage() {
                 )}
                 {item.res.missing_information?.length > 0 && (
                   <div className="text-amber-300">Notice: {item.res.missing_information.join(' | ')}</div>
+                )}
+                {item.res.suggested_followups && item.res.suggested_followups.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {item.res.suggested_followups.map((s, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        disabled={chatBusy}
+                        onClick={() => void sendQuestion(s)}
+                        className="rounded-lg border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-[#D7E0CC] hover:border-[#B7FF35]/40 hover:text-[#B7FF35] disabled:opacity-50"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
             ))}

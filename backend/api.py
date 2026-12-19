@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, Type, TypeVar
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -31,6 +31,7 @@ mimetypes.add_type("text/css", ".css")
 load_dotenv(override=True)
 
 from backend.hospital_chat import answer_hospital_question
+from backend.security_correlation import OBSERVABILITY, correlate_cross_surface_events
 from backend.hospital_schemas import (
     AcknowledgeNotificationRequest,
     AssignPatientRequest,
@@ -500,6 +501,16 @@ async def hospital_list_patients(request: Request) -> JSONResponse:
     try:
         token = _extract_bearer_token(request)
         q = request.query_params.get("q", "")
+        include_summary = request.query_params.get("include_summary", "false").lower() == "true"
+        if include_summary:
+            limit = int(request.query_params.get("limit", "25"))
+            overview = await asyncio.to_thread(
+                get_hospital_service().get_assigned_patients_overview,
+                token,
+                query=q,
+                limit=limit,
+            )
+            return JSONResponse({**overview, "total": overview["total_assigned"]})
         patients = await asyncio.to_thread(get_hospital_service().search_patients, token, q)
         return JSONResponse({"patients": patients, "total": len(patients)})
     except Exception as exc:
@@ -778,11 +789,32 @@ async def hospital_soc_chat_metrics(request: Request) -> JSONResponse:
 
 
 async def hospital_chat_capabilities(request: Request) -> JSONResponse:
-    """Return server-enforced chatbot scopes permitted for the authenticated session."""
+    """Return server-enforced chatbot scopes plus automatic role-aware welcome greeting."""
     try:
+        from backend.hospital_tools import build_suggested_followups
+
         token = _extract_bearer_token(request)
-        caps = await asyncio.to_thread(get_hospital_service().get_chat_capabilities, token)
-        return JSONResponse(caps)
+
+        def _load():
+            svc = get_hospital_service()
+            caps = svc.get_chat_capabilities(token)
+            recalled_docs = svc.recall_user_assistant_context(token, limit=2) if caps["role"] != "PATIENT" else []
+            followups = build_suggested_followups(
+                caps["role"], "greeting", department=caps.get("department", ""), recalled_docs=recalled_docs
+            )
+            uname = caps.get("username") or "there"
+            welcome = (
+                f"Hello {uname}! I'm your ThreatMind Health assistant ({caps['role']}, {caps.get('department', 'Hospital')}). "
+                "How may I help you today?"
+            )
+            if recalled_docs:
+                doc_list = ", ".join(f"{d['doc_id']} ({d['title']})" for d in recalled_docs[:2])
+                welcome += f" From your recent sessions, I remember you consulted {doc_list}."
+            caps["welcome_message"] = welcome
+            caps["suggested_followups"] = followups
+            return caps
+
+        return JSONResponse(await asyncio.to_thread(_load))
     except Exception as exc:
         return _error_response(exc)
 
@@ -1145,6 +1177,130 @@ async def hospital_soc_audit(request: Request) -> JSONResponse:
         return _error_response(exc)
 
 
+class ConsentUpdateRequest(BaseModel):
+    restricted_categories: list[str] = Field(default_factory=list)
+
+
+class EmergencyAccessRequest(BaseModel):
+    patient_id: str = Field(..., min_length=1, max_length=128)
+    justification: str = Field(..., min_length=10, max_length=300)
+    ttl_minutes: int = Field(default=30, ge=5, le=60)
+
+
+class MemoryCorrectionRequest(BaseModel):
+    episode_key: str = Field(..., min_length=3, max_length=256)
+    corrected_summary: str = Field(..., min_length=5, max_length=320)
+
+
+async def hospital_surgery_schedule(request: Request) -> JSONResponse:
+    """Live surgical preparation schedule (assigned cases, consent status, labs, Surgery stock & manuals)."""
+    try:
+        token = _extract_bearer_token(request)
+        patient_id = request.query_params.get("patient_id") or None
+        data = await asyncio.to_thread(get_hospital_service().get_surgery_schedule, token, patient_id)
+        return JSONResponse(data)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_radiology_worklist(request: Request) -> JSONResponse:
+    """Least-privilege assigned imaging studies and prior reports for Radiologists."""
+    try:
+        token = _extract_bearer_token(request)
+        patient_id = request.query_params.get("patient_id") or None
+        data = await asyncio.to_thread(get_hospital_service().get_radiologist_worklist, token, patient_id)
+        return JSONResponse(data)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_reception_appointments(request: Request) -> JSONResponse:
+    """Administrative-only appointment & check-in schedule (zero clinical notes/labs/Rx)."""
+    try:
+        token = _extract_bearer_token(request)
+        q = request.query_params.get("q", "")
+        status = request.query_params.get("status", "")
+        data = await asyncio.to_thread(
+            get_hospital_service().get_reception_schedule, token, query=q, status=status
+        )
+        return JSONResponse(data)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_update_consent(request: Request) -> JSONResponse:
+    """Allow authenticated patients to set personal sensitive-category consent restrictions."""
+    try:
+        token = _extract_bearer_token(request)
+        req = await _parse_body(request, ConsentUpdateRequest)
+        res = await asyncio.to_thread(
+            get_hospital_service().set_patient_consent, token, req.restricted_categories
+        )
+        return JSONResponse(res)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_grant_emergency_access(request: Request) -> JSONResponse:
+    """Audited break-glass emergency access for clinicians (short TTL + mandatory IAM SOC alert)."""
+    try:
+        token = _extract_bearer_token(request)
+        req = await _parse_body(request, EmergencyAccessRequest)
+        res = await asyncio.to_thread(
+            get_hospital_service().grant_emergency_access,
+            token,
+            req.patient_id,
+            req.justification,
+            ttl_minutes=req.ttl_minutes,
+        )
+        return JSONResponse(res, status_code=201)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_correct_memory(request: Request) -> JSONResponse:
+    """Correct a stale/outdated per-user assistant memory episode and invalidate caches."""
+    try:
+        token = _extract_bearer_token(request)
+        req = await _parse_body(request, MemoryCorrectionRequest)
+        res = await asyncio.to_thread(
+            get_hospital_service().correct_assistant_episode,
+            token,
+            req.episode_key,
+            req.corrected_summary,
+        )
+        return JSONResponse(res)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_soc_correlate(request: Request) -> JSONResponse:
+    """4-surface retrospective cross-surface incident correlation timeline (Security ADMIN only)."""
+    try:
+        token = _extract_bearer_token(request)
+        alert_id = request.path_params["alert_id"]
+        window_hours = int(request.query_params.get("window_hours", "24"))
+        events = await asyncio.to_thread(get_hospital_service().security_events, token)
+        alerts = [e["alert"] for e in events]
+        target = next((a for a in alerts if a.get("alert_id") == alert_id), None)
+        if target is None:
+            return JSONResponse({"error": f"Hospital alert '{alert_id}' not found."}, status_code=404)
+        report = correlate_cross_surface_events(target, alerts, window_hours=window_hours)
+        return JSONResponse(report)
+    except Exception as exc:
+        return _error_response(exc)
+
+
+async def hospital_observability(request: Request) -> JSONResponse:
+    """Non-PHI backend observability counters, latency, cache hit rate, and recent request traces (ADMIN only)."""
+    try:
+        token = _extract_bearer_token(request)
+        await asyncio.to_thread(get_hospital_service().monitoring_status, token)
+        return JSONResponse(OBSERVABILITY.snapshot())
+    except Exception as exc:
+        return _error_response(exc)
+
+
 routes = [
     # Existing SOC routes
     Route("/api/health", health, methods=["GET"]),
@@ -1188,6 +1344,12 @@ routes = [
     Route("/api/hospital/care-tasks", hospital_care_tasks, methods=["GET"]),
     Route("/api/hospital/pharmacy", hospital_pharmacy_view, methods=["GET"]),
     Route("/api/hospital/diagnostics", hospital_diagnostics_view, methods=["GET"]),
+    Route("/api/hospital/surgery/schedule", hospital_surgery_schedule, methods=["GET"]),
+    Route("/api/hospital/radiology/worklist", hospital_radiology_worklist, methods=["GET"]),
+    Route("/api/hospital/reception/appointments", hospital_reception_appointments, methods=["GET"]),
+    Route("/api/hospital/consent", hospital_update_consent, methods=["POST"]),
+    Route("/api/hospital/emergency-access", hospital_grant_emergency_access, methods=["POST"]),
+    Route("/api/hospital/memory/correct", hospital_correct_memory, methods=["POST"]),
     Route("/api/hospital/admin/operations", hospital_admin_operations, methods=["GET"]),
     # Hospital Surface A: Clinical AI Chatbot
     Route("/api/hospital/chat", hospital_chat, methods=["POST"]),
@@ -1227,6 +1389,8 @@ routes = [
     Route("/api/hospital/notifications", hospital_my_notifications, methods=["GET"]),
     Route("/api/hospital/notifications/{notification_id}/acknowledge", hospital_ack_notification, methods=["POST"]),
     Route("/api/hospital/soc/audit", hospital_soc_audit, methods=["GET"]),
+    Route("/api/hospital/soc/correlate/{alert_id}", hospital_soc_correlate, methods=["GET"]),
+    Route("/api/hospital/observability", hospital_observability, methods=["GET"]),
     # Standalone preliminary Hospital & Chatbot test UI (keeps software team's SOC React frontend untouched)
     Route("/hospital-test", hospital_test_console, methods=["GET"]),
 ]

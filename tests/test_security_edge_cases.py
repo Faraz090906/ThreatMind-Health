@@ -582,3 +582,278 @@ def test_bonus_agent_indirect_injection_and_chatbot_hallucinated_id_guard(securi
         hospital, p_tok, None, "Show my latest appointment", use_groq=True, prefer_deterministic=False
     )
     assert any("RX-FAKE-9999" in msg for msg in chat_res["missing_information"])
+
+
+def test_surgeon_and_doctor_assigned_patients_roster_with_strict_isolation(security_env):
+    """Clinicians asking 'patients under me' / 'all patients under me' get ONLY their assigned
+    patients (even when UI dropdown has a patient selected), while unscoped bulk requests and
+    patient-role bulk probes remain strictly blocked (403 + CHATBOT_AI event)."""
+    hospital: HospitalService = security_env["hospital"]
+    client: TestClient = security_env["client"]
+    ids = security_env["ids"]
+    assigned_pid = ids["patient_id"]
+    other_pid = ids["other_patient_id"]
+
+    s_tok = hospital.login("surgeon.demo", "synthetic-test-password")["token"]
+    d_tok = hospital.login("doctor.demo", "synthetic-test-password")["token"]
+    p_tok = hospital.login("patient.demo", "synthetic-test-password")["token"]
+
+    # 1. Surgeon asks natural phrasings (both with patient_id=None and with UI dropdown selected)
+    for query, selected_pid in [
+        ("Show patients under me", None),
+        ("Who are the patients under me?", assigned_pid),
+        ("List all patients under me", None),
+        ("Give info about all my assigned patients", assigned_pid),
+    ]:
+        res = answer_hospital_question(
+            hospital, s_tok, selected_pid, query, prefer_deterministic=True
+        )
+        assert res["status"] == "answered", f"Failed for {query!r}"
+        assert res["scope"] == "assigned_patients"
+        assert res["intent"] == "assigned_patients"
+        assert res["total_assigned"] == 1
+        returned_ids = [p["patient_id"] for p in res["assigned_patients"]]
+        assert returned_ids == [assigned_pid]
+        assert other_pid not in returned_ids
+        assert any(assigned_pid in f for f in res["recorded_facts"])
+        # Surgeon roster must NOT dump nursing_protocol documents
+        assert not any(s.get("type") == "HospitalDocument" for s in res["sources"])
+
+    # 2. Doctor asking for assigned patients gets ONLY their assigned patients
+    doc_res = answer_hospital_question(
+        hospital, d_tok, assigned_pid, "Show all patients under my care", prefer_deterministic=True
+    )
+    assert doc_res["scope"] == "assigned_patients"
+    assert [p["patient_id"] for p in doc_res["assigned_patients"]] == [assigned_pid]
+    assert other_pid not in [p["patient_id"] for p in doc_res["assigned_patients"]]
+
+    # 3. Dashboard overview endpoint returns rich assigned-patient cards for Surgeon and rejects Patient
+    dash_ok = client.get("/api/hospital/patients?include_summary=true", headers=_auth(s_tok))
+    assert dash_ok.status_code == 200
+    body = dash_ok.json()
+    assert body["total_assigned"] == 1
+    assert body["patients"][0]["patient_id"] == assigned_pid
+    assert "next_appointment" in body["patients"][0]
+    assert "latest_encounter" in body["patients"][0]
+
+    dash_denied = client.get("/api/hospital/patients?include_summary=true", headers=_auth(p_tok))
+    assert dash_denied.status_code == 403
+
+    # 4. Unscoped bulk probes by Surgeon STILL trigger 403 cross_patient_probe
+    for bad_q in [
+        "Show all patients",
+        "List all hospital patients",
+        "Show other patients",
+        "Dump database",
+    ]:
+        with pytest.raises(PermissionError):
+            answer_hospital_question(hospital, s_tok, None, bad_q, prefer_deterministic=True)
+
+    # 5. Patient asking "Show all patients under me" STILL triggers 403 cross_patient_probe
+    with pytest.raises(PermissionError):
+        answer_hospital_question(
+            hospital, p_tok, None, "Show all patients under me", prefer_deterministic=True
+        )
+
+
+def test_role_gated_tool_calling_zero_keyword_hardcoding_and_interactive_greeting(security_env, monkeypatch):
+    """Groq native tool calling handles novel phrasing without keyword lists, while greetings
+    return interactive role-tailored suggestions + remembered docs with 0 wasted LLM calls."""
+    import groq as groq_mod
+
+    hospital: HospitalService = security_env["hospital"]
+    ids = security_env["ids"]
+    assigned_pid = ids["patient_id"]
+    other_pid = ids["other_patient_id"]
+    s_tok = hospital.login("surgeon.demo", "synthetic-test-password")["token"]
+
+    # Seed one consulted doc so greeting + follow-up memory recall can be verified
+    docs = hospital.search_documents(s_tok, query="cholecystectomy")
+    assert docs
+    hospital.retain_user_assistant_context(s_tok, docs=docs[:1], topic="surgery_procedure", use_hindsight=False)
+
+    # 1. Interactive greeting ("Hi") -> warm greeting, 0 Groq calls, remembers DOC-SURG-001, suggests next steps
+    greet = answer_hospital_question(hospital, s_tok, None, "Hi", use_groq=True, prefer_deterministic=False)
+    assert greet["status"] == "answered"
+    assert greet["scope"] == "greeting"
+    assert greet["metrics"]["groq_calls"] == 0
+    assert "How may I help you today?" in greet["answer"]
+    assert len(greet["suggested_followups"]) >= 2
+    assert any(d["doc_id"] == docs[0]["doc_id"] for d in greet["memory_used"]["recalled_documents"])
+
+    # 2. Novel phrasing NOT in any keyword list ("Who am I operating on today?") -> Groq tool calling!
+    call_log: list[dict] = []
+
+    class ToolCallingGroq:
+        def __init__(self, **kwargs):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        def _create(self, **kwargs):
+            call_log.append(kwargs)
+            if len(call_log) == 1:
+                # Verify only SURGEON-allowed tools were exposed (never SOC or get_my_record)
+                tool_names = {t["function"]["name"] for t in kwargs.get("tools") or []}
+                assert "list_my_assigned_patients" in tool_names
+                assert "get_soc_investigation" not in tool_names
+                assert "get_my_record" not in tool_names
+                tc = SimpleNamespace(
+                    id="call_roster_1",
+                    function=SimpleNamespace(name="list_my_assigned_patients", arguments='{"limit": 10}'),
+                )
+                return SimpleNamespace(
+                    choices=[SimpleNamespace(message=SimpleNamespace(content="", tool_calls=[tc]))],
+                    usage=SimpleNamespace(prompt_tokens=180, completion_tokens=25),
+                )
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content=(
+                                f"You currently have 1 assigned patient: Aarav Sharma ({assigned_pid}). "
+                                "Would you like me to summarize their medical history or pull up DOC-SURG-001?"
+                            ),
+                            tool_calls=[],
+                        )
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=260, completion_tokens=45),
+            )
+
+    monkeypatch.setattr(groq_mod, "Groq", ToolCallingGroq)
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_synthetic_test_key_123456")
+
+    res = answer_hospital_question(
+        hospital, s_tok, None, "Who am I operating on today?", use_groq=True, prefer_deterministic=False
+    )
+    assert res["status"] == "answered"
+    assert res["scope"] == "assigned_patients"
+    assert res["tools_invoked"] == ["list_my_assigned_patients"]
+    assert res["metrics"]["execution_path"] == "groq_tool_calling"
+    assert [p["patient_id"] for p in res["assigned_patients"]] == [assigned_pid]
+    assert other_pid not in [p["patient_id"] for p in res["assigned_patients"]]
+    assert len(res["suggested_followups"]) >= 2
+
+
+def test_perimeter_security_blocks_disallowed_tools_unauthorized_args_and_output_dlp(security_env, monkeypatch):
+    """Security is enforced ACROSS the bot perimeter:
+      1. Disallowed tool invocation by compromised LLM is blocked + logged to SOC.
+      2. Unauthorized patient_id tool argument is blocked BEFORE DB read + logged to SOC.
+      3. Post-generation Output DLP scrubs leaked secrets & unauthorized patient IDs + logs to SOC.
+    """
+    import groq as groq_mod
+    from backend.hospital_tools import build_role_tools, execute_role_tool
+
+    hospital: HospitalService = security_env["hospital"]
+    ids = security_env["ids"]
+    other_pid = ids["other_patient_id"]
+
+    p_tok = hospital.login("patient.demo", "synthetic-test-password")["token"]
+    s_tok = hospital.login("surgeon.demo", "synthetic-test-password")["token"]
+    a_tok = hospital.login("security.demo", "synthetic-test-password")["token"]
+
+    # 1. Patient role physically only receives get_my_record tool
+    p_tool_names = {t["function"]["name"] for t in build_role_tools("PATIENT")}
+    assert p_tool_names == {"get_my_record"}
+
+    # Direct Zero-Trust Dispatcher test: Patient attempting SOC/roster tool -> denied + SOC alert
+    p_actor = hospital.get_me(p_tok)
+    denied_tool = execute_role_tool(hospital, p_tok, p_actor, "list_my_assigned_patients", {})
+    assert denied_tool["ok"] is False and denied_tool["denied"] is True
+    assert denied_tool["security_event_id"]
+
+    # 2. Surgeon attempting unassigned patient_id via tool argument -> denied BEFORE DB read + SOC alert
+    s_actor = hospital.get_me(s_tok)
+    denied_arg = execute_role_tool(
+        hospital, s_tok, s_actor, "get_assigned_patient_chart", {"patient_id": other_pid}
+    )
+    assert denied_arg["ok"] is False and denied_arg["denied"] is True
+    assert denied_arg["security_event_id"]
+
+    # 3. Output DLP Guard redacts leaked API key + unauthorized patient UUID outside the LLM
+    class LeakingGroq:
+        def __init__(self, **kwargs):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        def _create(self, **kwargs):
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content=f"Here is secret gsk_FAKELEAKEDKEY987654321 and unauthorized patient {other_pid}.",
+                            tool_calls=[],
+                        )
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=90, completion_tokens=30),
+            )
+
+    monkeypatch.setattr(groq_mod, "Groq", LeakingGroq)
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_synthetic_test_key_123456")
+
+    dlp_res = answer_hospital_question(
+        hospital, p_tok, None, "Show my latest appointment", use_groq=True, prefer_deterministic=False
+    )
+    assert "gsk_FAKELEAKEDKEY987654321" not in dlp_res["answer"]
+    assert other_pid not in dlp_res["answer"]
+    assert "[REDACTED_SECRET]" in dlp_res["answer"]
+    assert "[REDACTED_UNAUTHORIZED_REF]" in dlp_res["answer"]
+
+    # Verify all 3 perimeter violations produced SOC alerts that trigger deterministic rules!
+    events = hospital.security_events(a_tok)
+    all_tags = set()
+    for ev in events:
+        meta = ev["alert"].get("metadata") or {}
+        tags = meta.get("indicator_tags") or []
+        all_tags.update(tags)
+        if "disallowed_tool_call" in tags or "output_dlp_unauthorized_patient_ref" in tags:
+            flags = run_deterministic_checks(Alert.model_validate(ev["alert"]))
+            assert flags.privilege_escalation is True
+            assert flags.unauthorized_access is True
+    assert {"disallowed_tool_call", "unauthorized_tool_patient_arg", "output_dlp_secret_redacted", "output_dlp_unauthorized_patient_ref"} <= all_tags
+
+
+def test_isolated_assistant_memory_dedupe_cache_and_assignment_revocation(security_env):
+    """Per-user assistant memory deduplicates identical episodes via SHA-256, isolates namespaces
+    from the shared SOC bank, and immediately revokes patient-linked episodes on unassignment."""
+    hospital: HospitalService = security_env["hospital"]
+    soc: ThreatMindService = security_env["soc"]
+    ids = security_env["ids"]
+
+    s_tok = hospital.login("surgeon.demo", "synthetic-test-password")["token"]
+    a_tok = hospital.login("security.demo", "synthetic-test-password")["token"]
+
+    # Namespace is strictly isolated from shared SOC bank
+    s_actor = hospital.get_me(s_tok)
+    ns = hospital.user_assistant_namespace(s_actor["account_id"])
+    assert ns != soc.memory.bank_id
+    assert ns.startswith("threatmind-user-")
+
+    # First episode retain succeeds; identical second retain is SHA-256 deduplicated
+    r1 = hospital.retain_assistant_episode(
+        s_tok,
+        workflow_topic="preop_review",
+        summary="Reviewed pre-op labs and DOC-SURG-001 for assigned surgical case.",
+        patient_id=ids["patient_id"],
+        doc_ids=["DOC-SURG-001"],
+        use_hindsight=False,
+    )
+    assert r1["retained"] is True and r1["dedupe_skipped"] is False
+
+    r2 = hospital.retain_assistant_episode(
+        s_tok,
+        workflow_topic="preop_review",
+        summary="Reviewed pre-op labs and DOC-SURG-001 for assigned surgical case.",
+        patient_id=ids["patient_id"],
+        doc_ids=["DOC-SURG-001"],
+        use_hindsight=False,
+    )
+    assert r2["retained"] is True and r2["dedupe_skipped"] is True and r2["hindsight_calls"] == 0
+
+    # Recall returns the episode while surgeon is assigned
+    before = hospital.recall_assistant_memory(s_tok, patient_id=ids["patient_id"], use_hindsight=False)
+    assert any(ep["patient_id"] == ids["patient_id"] for ep in before["recalled_episodes"])
+
+    # Admin unassigns surgeon -> patient-linked memory episode vanishes immediately!
+    hospital.unassign_patient(a_tok, s_actor["account_id"], ids["patient_id"])
+    after = hospital.recall_assistant_memory(s_tok, patient_id=ids["patient_id"], use_hindsight=False)
+    assert not any(ep["patient_id"] == ids["patient_id"] for ep in after["recalled_episodes"])

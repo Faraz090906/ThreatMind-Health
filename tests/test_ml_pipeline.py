@@ -143,7 +143,12 @@ def test_wow_moment_deviation_provenance_and_memory_graph() -> None:
         assert "INC-014" in diff["newly_linked_incidents"]
 
 
-def test_chatbot_wrapper_generic_callable_and_paraphrase_recall() -> None:
+def test_chatbot_wrapper_generic_callable_and_paraphrase_recall(monkeypatch) -> None:
+    from datetime import datetime, timezone
+    import chatbot_proxy
+
+    # Pin daytime UTC so off-hours heuristic does not make the benign turn clock-dependent.
+    monkeypatch.setattr(chatbot_proxy, "utc_now", lambda: datetime(2026, 12, 18, 14, 0, tzinfo=timezone.utc))
     assert "Quasi-Identifiers" in detect_prompt_phi_types("group lymphoma cases by ZIP-3 and birth year")
     assert detect_prompt_phi_types("What is standard adult methotrexate renal dosing?") == []
 

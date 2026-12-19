@@ -55,11 +55,17 @@ _ESCALATION_INDICATOR_TAGS: frozenset[str] = frozenset({
     "credential_probe",
     "indirect_injection",
     "repeated_probe_burst",
+    "disallowed_tool_call",
+    "output_dlp_secret_redacted",
+    "output_dlp_unauthorized_patient_ref",
 })
 _UNAUTHORIZED_INDICATOR_TAGS: frozenset[str] = frozenset({
     "unauthorized_patient_ref",
     "unauthorized_pharmacy_ref",
     "unauthorized_lab_ref",
+    "unauthorized_tool_patient_arg",
+    "disallowed_tool_call",
+    "output_dlp_unauthorized_patient_ref",
     "cross_patient_probe",
 })
 

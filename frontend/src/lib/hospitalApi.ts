@@ -29,6 +29,8 @@ export interface ChatCapabilities {
   can_query_soc: boolean;
   default_patient_id: string | null;
   accessible_patients: string[];
+  welcome_message?: string;
+  suggested_followups?: string[];
 }
 
 export interface ChatSource {
@@ -52,6 +54,7 @@ export interface HospitalChatResponse {
   sources: ChatSource[];
   recorded_facts: string[];
   retrieved_guidance: string[];
+  suggested_followups?: string[];
   missing_information: string[];
   metrics?: {
     latency_ms: number;

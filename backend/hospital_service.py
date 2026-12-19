@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
+from backend.privacy_gateway import DataClassification, PRIVACY_GATEWAY
 from backend.schemas import Alert, Surface, utc_now
 
 
@@ -363,6 +364,45 @@ CREATE TABLE IF NOT EXISTS hospital_notifications (
     user_response TEXT NOT NULL DEFAULT '',
     provider_detail TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS hospital_assistant_episodes (
+    episode_key TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    patient_id TEXT NOT NULL DEFAULT '',
+    workflow_topic TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL,
+    doc_ids_json TEXT NOT NULL DEFAULT '[]',
+    content_hash TEXT NOT NULL,
+    hindsight_synced INTEGER NOT NULL DEFAULT 0,
+    user_namespace TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    memory_scope TEXT NOT NULL DEFAULT 'individual_assistant',
+    doc_versions_json TEXT NOT NULL DEFAULT '{}',
+    corrected INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS hospital_assistant_recall_cache (
+    cache_key TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hospital_patient_consents (
+    patient_id TEXT PRIMARY KEY,
+    restricted_categories_json TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hospital_emergency_access (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    patient_id TEXT NOT NULL,
+    justification TEXT NOT NULL,
+    granted_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_hosp_assist_ep_acct ON hospital_assistant_episodes(account_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hosp_assist_cache_acct ON hospital_assistant_recall_cache(account_id);
+CREATE INDEX IF NOT EXISTS idx_hosp_emerg_acct_pat ON hospital_emergency_access(account_id, patient_id, expires_at);
 CREATE INDEX IF NOT EXISTS idx_hosp_audit_ts ON hospital_audit(timestamp);
 CREATE INDEX IF NOT EXISTS idx_hosp_sessions_acct ON hospital_sessions(account_id);
 CREATE INDEX IF NOT EXISTS idx_hosp_exports_req ON hospital_exports(requester_id);
@@ -392,23 +432,46 @@ SUPPORTED_FHIR_RESOURCES = (
 )
 ALLOWED_RECORD_SECTIONS = {"assessments", "appointments", "prescriptions", "consultations", "reports", "symptoms"}
 
-# Complete 9-role hospital model (+ legacy STAFF alias preserved for existing tests).
+# Complete 11-role hospital model (+ legacy STAFF alias preserved for existing tests).
 CLINICAL_CHART_ROLES = {"DOCTOR", "SURGEON", "NURSE", "STAFF"}
+ASSIGNED_PATIENT_ROLES = CLINICAL_CHART_ROLES | {"PHARMACIST", "LAB_STAFF", "RADIOLOGIST"}
 STAFF_ROLES = {
     "DOCTOR",
     "SURGEON",
     "NURSE",
     "PHARMACIST",
     "LAB_STAFF",
+    "RADIOLOGIST",
+    "RECEPTIONIST",
     "INVENTORY_MANAGER",
     "HOSPITAL_ADMIN",
     "STAFF",
 }
-INVENTORY_READ_ROLES = {"DOCTOR", "SURGEON", "NURSE", "PHARMACIST", "LAB_STAFF", "INVENTORY_MANAGER", "HOSPITAL_ADMIN", "ADMIN", "STAFF"}
+INVENTORY_READ_ROLES = {
+    "DOCTOR",
+    "SURGEON",
+    "NURSE",
+    "PHARMACIST",
+    "LAB_STAFF",
+    "RADIOLOGIST",
+    "INVENTORY_MANAGER",
+    "HOSPITAL_ADMIN",
+    "ADMIN",
+    "STAFF",
+}
 INVENTORY_MANAGE_ROLES = {"INVENTORY_MANAGER", "HOSPITAL_ADMIN", "ADMIN"}
 ADMIN_OPS_ROLES = {"HOSPITAL_ADMIN", "ADMIN"}
 SECURITY_ADMIN_ROLES = {"ADMIN"}
 ALL_ROLES = {"PATIENT"} | STAFF_ROLES | SECURITY_ADMIN_ROLES
+
+# Five strictly separated memory scopes preventing cross-user, cross-role, and SOC contamination.
+MEMORY_SCOPES: frozenset[str] = frozenset({
+    "individual_assistant",
+    "patient_care_workflow",
+    "institutional_knowledge",
+    "department_workflow",
+    "shared_soc",
+})
 
 
 def _password_hash(password: str) -> str:
@@ -491,6 +554,12 @@ class HospitalService:
             ],
             "hospital_prescriptions": [
                 ("review_status", "TEXT NOT NULL DEFAULT 'Verified'"),
+            ],
+            "hospital_assistant_episodes": [
+                ("memory_scope", "TEXT NOT NULL DEFAULT 'individual_assistant'"),
+                ("doc_versions_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("corrected", "INTEGER NOT NULL DEFAULT 0"),
+                ("expires_at", "TEXT NOT NULL DEFAULT ''"),
             ],
         }
         for table, columns in migrations.items():
@@ -882,6 +951,7 @@ class HospitalService:
                 "UPDATE hospital_accounts SET role=?, department=? WHERE id=?",
                 (role_upper, new_dept, account_id),
             )
+            db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (account_id,))
             cid = self._audit(
                 db,
                 admin["id"],
@@ -912,9 +982,10 @@ class HospitalService:
             admin = self._ops_admin(db, token)
             staff = db.execute("SELECT role FROM hospital_accounts WHERE id=? AND approved=1", (account_id,)).fetchone()
             patient = db.execute("SELECT 1 FROM hospital_records WHERE patient_id=?", (patient_id,)).fetchone()
-            if not staff or staff["role"] not in (CLINICAL_CHART_ROLES | {"PHARMACIST", "LAB_STAFF"}) or not patient:
-                raise ValueError("Approved clinical/pharmacy/lab staff and existing patient required.")
+            if not staff or staff["role"] not in ASSIGNED_PATIENT_ROLES or not patient:
+                raise ValueError("Approved clinical/pharmacy/lab/radiology staff and existing patient required.")
             db.execute("INSERT OR IGNORE INTO hospital_assignments VALUES (?, ?)", (account_id, patient_id))
+            db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (account_id,))
             if staff["role"] in {"DOCTOR", "SURGEON"}:
                 db.execute(
                     "UPDATE hospital_patients SET primary_doctor_id=COALESCE(primary_doctor_id, ?) WHERE patient_id=?",
@@ -944,6 +1015,7 @@ class HospitalService:
                 "DELETE FROM hospital_assignments WHERE account_id=? AND patient_id=?",
                 (account_id, patient_id),
             )
+            db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (account_id,))
             cid = self._audit(db, admin["id"], "patient_unassigned", account_id=account_id, patient_id=patient_id)
             self._event(
                 db,
@@ -1057,24 +1129,141 @@ class HospitalService:
             }
 
     # ── Authorization & Relational Clinical Records ────────────
+    def _has_active_emergency_access(self, db: sqlite3.Connection, account_id: str, patient_id: str) -> bool:
+        """Check for an explicit, unexpired, unrevoked break-glass grant (audited separately)."""
+        return bool(
+            db.execute(
+                "SELECT 1 FROM hospital_emergency_access "
+                "WHERE account_id=? AND patient_id=? AND revoked=0 AND expires_at > ?",
+                (account_id, patient_id, utc_now().isoformat()),
+            ).fetchone()
+        )
+
     def _can_read(self, db: sqlite3.Connection, actor: sqlite3.Row, patient_id: str) -> bool:
         """Resource-level full chart authorization policy (deny-by-default).
 
-        - PATIENT: may access ONLY their own session-bound patient_id (released items only).
-        - DOCTOR / SURGEON / NURSE / STAFF: may access ONLY patients explicitly mapped in hospital_assignments.
-        - PHARMACIST / LAB_STAFF: denied full clinical chart dumps (must use pharmacy/lab endpoints).
-        - INVENTORY_MANAGER / HOSPITAL_ADMIN / ADMIN: denied raw clinical chart reads by default.
+        Why authorization happens at multiple layers:
+          - Authentication proves identity, never chart access.
+          - Even an authenticated DOCTOR/SURGEON/NURSE is limited to patients in
+            `hospital_assignments` OR an explicit time-bounded break-glass grant.
+          - PHARMACIST / LAB_STAFF / RADIOLOGIST are denied raw full charts and must use their
+            least-privilege specialty views.
+          - RECEPTIONIST / INVENTORY_MANAGER / HOSPITAL_ADMIN / ADMIN are denied clinical charts.
         """
         if actor["role"] == "PATIENT":
             return actor["patient_id"] == patient_id
         if actor["role"] in CLINICAL_CHART_ROLES:
-            return bool(
-                db.execute(
-                    "SELECT 1 FROM hospital_assignments WHERE account_id=? AND patient_id=?",
-                    (actor["id"], patient_id),
-                ).fetchone()
-            )
+            if db.execute(
+                "SELECT 1 FROM hospital_assignments WHERE account_id=? AND patient_id=?",
+                (actor["id"], patient_id),
+            ).fetchone():
+                return True
+            return self._has_active_emergency_access(db, actor["id"], patient_id)
         return False
+
+    def _get_consent_restrictions(self, db: sqlite3.Connection, patient_id: str) -> set[str]:
+        row = db.execute(
+            "SELECT restricted_categories_json FROM hospital_patient_consents WHERE patient_id=?",
+            (patient_id,),
+        ).fetchone()
+        if not row:
+            return set()
+        try:
+            return {str(c).strip().lower() for c in json.loads(row["restricted_categories_json"] or "[]") if c}
+        except ValueError:
+            return set()
+
+    def set_patient_consent(self, token: str, restricted_categories: list[str]) -> dict[str, Any]:
+        """Allow an authenticated patient to restrict sensitive record categories beyond RBAC."""
+        allowed_cats = {"symptoms", "behavioral_health", "sensitive_notes", "external_export"}
+        cleaned = sorted({str(c).strip().lower() for c in restricted_categories if str(c).strip().lower() in allowed_cats})
+        now_iso = utc_now().isoformat()
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] != "PATIENT" or not actor["patient_id"]:
+                raise PermissionError("Only authenticated patients may update personal consent restrictions.")
+            pid = str(actor["patient_id"])
+            db.execute(
+                """INSERT INTO hospital_patient_consents (patient_id, restricted_categories_json, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(patient_id) DO UPDATE SET
+                    restricted_categories_json=excluded.restricted_categories_json,
+                    updated_at=excluded.updated_at""",
+                (pid, json.dumps(cleaned), now_iso),
+            )
+            # Invalidate assistant recall caches so new consent restrictions apply immediately.
+            db.execute("DELETE FROM hospital_assistant_recall_cache")
+            self._audit(db, actor["id"], "patient_consent_updated", patient_id=pid, restricted=cleaned)
+        return {"patient_id": pid, "restricted_categories": cleaned, "updated_at": now_iso}
+
+    def grant_emergency_access(
+        self,
+        token: str,
+        patient_id: str,
+        justification: str,
+        *,
+        ttl_minutes: int = 30,
+    ) -> dict[str, Any]:
+        """Controlled break-glass access with written justification, short TTL, and mandatory SOC alert.
+
+        Security invariant: break-glass NEVER applies to PATIENT, RECEPTIONIST, INVENTORY_MANAGER,
+        or ADMIN, requires >= 10-char clinical justification, expires within 60 minutes, and emits
+        an `IAM` alert for mandatory retrospective SOC review.
+        """
+        reason = justification.strip()
+        if len(reason) < 10:
+            raise ValueError("Emergency break-glass access requires a clinical justification (10+ characters).")
+        ttl = max(5, min(int(ttl_minutes), 60))
+        now = utc_now()
+        expires = (now + timedelta(minutes=ttl)).isoformat()
+        grant_id = f"EMERG-{uuid4().hex[:10].upper()}"
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] not in {"DOCTOR", "SURGEON", "NURSE"}:
+                raise PermissionError("Emergency break-glass access is restricted to clinical staff (Doctor, Surgeon, Nurse).")
+            if not db.execute("SELECT 1 FROM hospital_records WHERE patient_id=?", (patient_id,)).fetchone():
+                raise ValueError("Target patient record not found.")
+            db.execute(
+                "INSERT INTO hospital_emergency_access VALUES (?, ?, ?, ?, ?, ?, 0)",
+                (grant_id, actor["id"], patient_id, reason[:300], now.isoformat(), expires),
+            )
+            db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (actor["id"],))
+            cid = self._audit(
+                db,
+                actor["id"],
+                "emergency_break_glass_granted",
+                grant_id=grant_id,
+                patient_id=_safe_ref(patient_id),
+                ttl_minutes=ttl,
+            )
+            event_id = self._event(
+                db,
+                actor["id"],
+                actor["role"],
+                actor["department"],
+                "emergency_break_glass",
+                "allowed",
+                patient_id,
+                surface_override=Surface.IAM,
+                source_app="ehr-emergency-access",
+                source_ip=actor["session_ip"],
+                session_ref=actor["session_hash"],
+                correlation_id=cid,
+                extra_metadata={
+                    "grant_id": grant_id,
+                    "ttl_minutes": ttl,
+                    "requires_retrospective_review": True,
+                    "indicator_tags": ["break_glass_access"],
+                },
+            )
+        self.flush_security_events()
+        return {
+            "grant_id": grant_id,
+            "patient_id": patient_id,
+            "expires_at": expires,
+            "security_event_id": event_id,
+            "requires_retrospective_review": True,
+        }
 
     def _is_assigned(self, db: sqlite3.Connection, account_id: str, patient_id: str) -> bool:
         return bool(
@@ -1168,6 +1357,20 @@ class HospitalService:
             merged["unreleased_records_notice"] = (
                 f"{unreleased_count} preliminary or clinician-restricted record(s) are pending clinician release."
             )
+        # Apply patient-level consent restrictions beyond basic RBAC (for non-patient viewers).
+        if not released_only:
+            consent_restrictions = self._get_consent_restrictions(db, patient_id)
+            if consent_restrictions:
+                applied_restrictions: list[str] = []
+                if "symptoms" in consent_restrictions and merged.get("symptoms"):
+                    merged["symptoms"] = []
+                    applied_restrictions.append("symptoms")
+                if "sensitive_notes" in consent_restrictions:
+                    for c in merged.get("consultations", []):
+                        c["clinical_notes"] = "[RESTRICTED BY PATIENT CONSENT PREFERENCE]"
+                    applied_restrictions.append("sensitive_notes")
+                if applied_restrictions:
+                    merged["consent_restrictions_applied"] = applied_restrictions
         if profile_row:
             merged["profile"] = {
                 "patient_id": profile_row["patient_id"],
@@ -1234,7 +1437,7 @@ class HospitalService:
             actor = self._identity(db, token)
             if actor["role"] == "PATIENT":
                 ids = [actor["patient_id"]] if actor["patient_id"] else []
-            elif actor["role"] in (CLINICAL_CHART_ROLES | {"PHARMACIST", "LAB_STAFF"}):
+            elif actor["role"] in ASSIGNED_PATIENT_ROLES:
                 ids = [
                     r[0]
                     for r in db.execute(
@@ -1262,6 +1465,404 @@ class HospitalService:
                     results.append(item)
             return results
 
+    def get_assigned_patients_overview(
+        self,
+        token: str,
+        *,
+        query: str = "",
+        limit: int = 25,
+    ) -> dict[str, Any]:
+        """Return a strictly assignment-scoped patient roster overview for authorized clinical staff.
+
+        Enforces deny-by-default RBAC: only clinicians/pharmacists/lab staff may call this,
+        and ONLY patients explicitly assigned to the authenticated account in
+        `hospital_assignments` are returned. Never exposes unassigned patients or raw free-text notes.
+        """
+        needle = query.strip().lower()
+        cap = max(1, min(int(limit), 100))
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            role = str(actor["role"] or "")
+            if role not in ASSIGNED_PATIENT_ROLES:
+                raise PermissionError("Assigned patient roster is restricted to authorized clinical staff.")
+
+            assigned_ids = [
+                str(r[0])
+                for r in db.execute(
+                    "SELECT patient_id FROM hospital_assignments WHERE account_id=? ORDER BY patient_id",
+                    (actor["id"],),
+                )
+            ]
+
+            matched_patients: list[dict[str, Any]] = []
+            for pid in assigned_ids:
+                p = db.execute("SELECT * FROM hospital_patients WHERE patient_id=?", (pid,)).fetchone()
+                base = (
+                    {
+                        "patient_id": p["patient_id"],
+                        "mrn": p["mrn"],
+                        "full_name": p["full_name"],
+                        "dob": p["dob"],
+                        "department": p["department"],
+                    }
+                    if p
+                    else {
+                        "patient_id": pid,
+                        "mrn": _default_mrn(pid),
+                        "full_name": "Synthetic Patient",
+                        "dob": "",
+                        "department": "",
+                    }
+                )
+                if needle and not (
+                    needle in base["full_name"].lower()
+                    or needle in base["mrn"].lower()
+                    or needle in base["department"].lower()
+                    or needle in base["patient_id"].lower()
+                ):
+                    continue
+                matched_patients.append(base)
+
+            total_assigned = len(matched_patients)
+            overview_rows: list[dict[str, Any]] = []
+            for base in matched_patients[:cap]:
+                pid = base["patient_id"]
+                item = dict(base)
+                if role in CLINICAL_CHART_ROLES:
+                    appt = db.execute(
+                        "SELECT id, department, appointment_type, scheduled_at, status "
+                        "FROM hospital_appointments WHERE patient_id=? "
+                        "ORDER BY CASE WHEN lower(status)='scheduled' THEN 0 ELSE 1 END, scheduled_at ASC LIMIT 1",
+                        (pid,),
+                    ).fetchone()
+                    enc = db.execute(
+                        "SELECT id, department, chief_complaint, created_at "
+                        "FROM hospital_consultations WHERE patient_id=? ORDER BY created_at DESC LIMIT 1",
+                        (pid,),
+                    ).fetchone()
+                    rx_count = int(
+                        db.execute(
+                            "SELECT COUNT(*) FROM hospital_prescriptions WHERE patient_id=? AND lower(status)='active'",
+                            (pid,),
+                        ).fetchone()[0]
+                    )
+                    task_count = int(
+                        db.execute(
+                            "SELECT COUNT(*) FROM hospital_care_tasks WHERE patient_id=? AND upper(status) != 'COMPLETED'",
+                            (pid,),
+                        ).fetchone()[0]
+                    )
+                    item["next_appointment"] = dict(appt) if appt else None
+                    item["latest_encounter"] = dict(enc) if enc else None
+                    item["active_prescriptions_count"] = rx_count
+                    item["open_care_tasks_count"] = task_count
+                elif role == "PHARMACIST":
+                    item["active_prescriptions_count"] = int(
+                        db.execute(
+                            "SELECT COUNT(*) FROM hospital_prescriptions WHERE patient_id=? AND lower(status)='active'",
+                            (pid,),
+                        ).fetchone()[0]
+                    )
+                elif role == "LAB_STAFF":
+                    item["pending_labs_count"] = int(
+                        db.execute(
+                            "SELECT COUNT(*) FROM hospital_lab_orders WHERE patient_id=? AND upper(specimen_status) != 'VERIFIED'",
+                            (pid,),
+                        ).fetchone()[0]
+                    )
+                    item["imaging_reports_count"] = int(
+                        db.execute(
+                            "SELECT COUNT(*) FROM hospital_imaging_reports WHERE patient_id=?",
+                            (pid,),
+                        ).fetchone()[0]
+                    )
+                elif role == "RADIOLOGIST":
+                    item["imaging_reports_count"] = int(
+                        db.execute(
+                            "SELECT COUNT(*) FROM hospital_imaging_reports WHERE patient_id=?",
+                            (pid,),
+                        ).fetchone()[0]
+                    )
+                overview_rows.append(item)
+
+            self._audit(
+                db,
+                actor["id"],
+                "assigned_roster_read",
+                role=role,
+                total_assigned=total_assigned,
+                returned=len(overview_rows),
+            )
+            return {
+                "clinician": {
+                    "account_id": actor["id"],
+                    "username": actor["username"],
+                    "role": role,
+                    "department": actor["department"],
+                },
+                "total_assigned": total_assigned,
+                "returned": len(overview_rows),
+                "patients": overview_rows,
+            }
+
+    def get_radiologist_worklist(self, token: str, patient_id: str | None = None) -> dict[str, Any]:
+        """Return least-privilege assigned imaging studies and prior reports for RADIOLOGIST.
+
+        Enforces assignment-level isolation: radiologists view ONLY imaging studies for
+        explicitly assigned patients and never receive full unrelated clinical charts.
+        """
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] not in {"RADIOLOGIST", "DOCTOR", "SURGEON"}:
+                raise PermissionError("Radiology worklist is restricted to Radiologist or assigned Clinicians.")
+            if patient_id:
+                if not (self._is_assigned(db, actor["id"], patient_id) or self._can_read(db, actor, patient_id)):
+                    cid = self._audit(db, actor["id"], "radiology_denied", patient_id=_safe_ref(patient_id))
+                    ev = self._event(
+                        db,
+                        actor["id"],
+                        actor["role"],
+                        actor["department"],
+                        "radiology_read",
+                        "denied",
+                        patient_id,
+                        surface_override=Surface.EHR_DB,
+                        source_app="pacs-worklist",
+                        correlation_id=cid,
+                    )
+                    self.flush_security_events()
+                    raise PermissionError(f"Radiology access denied for unassigned patient. Event {ev}.")
+                pids = [patient_id]
+            else:
+                pids = [
+                    str(r[0])
+                    for r in db.execute(
+                        "SELECT patient_id FROM hospital_assignments WHERE account_id=? ORDER BY patient_id",
+                        (actor["id"],),
+                    )
+                ]
+            studies: list[dict[str, Any]] = []
+            prior_reports: list[dict[str, Any]] = []
+            if pids:
+                ph = ",".join("?" for _ in pids)
+                studies = [
+                    dict(r)
+                    for r in db.execute(
+                        f"SELECT id, patient_id, modality, title, findings_summary, pacs_ref, created_at "
+                        f"FROM hospital_imaging_reports WHERE patient_id IN ({ph}) ORDER BY created_at DESC LIMIT 25",
+                        tuple(pids),
+                    )
+                ]
+                prior_reports = [
+                    dict(r)
+                    for r in db.execute(
+                        f"SELECT id, patient_id, category, title, summary, status, created_at "
+                        f"FROM hospital_reports WHERE patient_id IN ({ph}) AND lower(category) LIKE '%imag%' "
+                        f"ORDER BY created_at DESC LIMIT 15",
+                        tuple(pids),
+                    )
+                ]
+            self._audit(db, actor["id"], "radiology_worklist_read", studies=len(studies))
+            return {
+                "assigned_patient_count": len(pids),
+                "imaging_studies": studies,
+                "prior_imaging_reports": prior_reports,
+            }
+
+    def get_reception_schedule(
+        self,
+        token: str,
+        *,
+        query: str = "",
+        status: str = "",
+        limit: int = 30,
+    ) -> dict[str, Any]:
+        """Administrative-only appointment & check-in schedule for RECEPTIONIST / HOSPITAL_ADMIN.
+
+        Strict privacy invariant: returns ONLY scheduling/administrative fields (appointment ID,
+        display name, MRN, department, appointment type, scheduled time, status). NEVER exposes
+        clinical notes, consultations, prescriptions, labs, imaging findings, or symptoms.
+        """
+        needle = query.strip().lower()
+        status_low = status.strip().lower()
+        cap = max(1, min(int(limit), 100))
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] not in {"RECEPTIONIST", "HOSPITAL_ADMIN", "ADMIN"}:
+                raise PermissionError("Administrative appointment schedule is restricted to Receptionist or Hospital Admin.")
+            rows = db.execute(
+                """SELECT a.id AS appointment_id, a.patient_id, p.full_name, p.mrn,
+                          a.department, a.appointment_type, a.scheduled_at, a.status, a.doctor_id
+                   FROM hospital_appointments a
+                   LEFT JOIN hospital_patients p ON p.patient_id = a.patient_id
+                   ORDER BY a.scheduled_at ASC
+                   LIMIT 200"""
+            ).fetchall()
+            appointments: list[dict[str, Any]] = []
+            conflicts: list[dict[str, Any]] = []
+            slot_seen: dict[tuple[str, str], str] = {}
+            missing_admin_info: list[str] = []
+
+            for r in rows:
+                st = str(r["status"] or "")
+                if status_low and st.lower() != status_low:
+                    continue
+                display = str(r["full_name"] or "Synthetic Patient")
+                mrn = str(r["mrn"] or _default_mrn(r["patient_id"]))
+                dept = str(r["department"] or "")
+                hay = f"{r['appointment_id']} {display} {mrn} {dept} {r['appointment_type']}".lower()
+                if needle and needle not in hay:
+                    continue
+                item = {
+                    "appointment_id": r["appointment_id"],
+                    "patient_display": display,
+                    "mrn": mrn,
+                    "department": dept,
+                    "appointment_type": r["appointment_type"],
+                    "scheduled_at": r["scheduled_at"],
+                    "status": st,
+                    "clinician_assigned": bool(r["doctor_id"]),
+                }
+                # Detect potential clinician double-booking conflicts or unassigned slots
+                slot_key = (str(r["doctor_id"] or ""), str(r["scheduled_at"] or "")[:16])
+                if r["doctor_id"] and st.lower() == "scheduled":
+                    if slot_key in slot_seen:
+                        conflicts.append(
+                            {
+                                "appointment_a": slot_seen[slot_key],
+                                "appointment_b": r["appointment_id"],
+                                "scheduled_at": r["scheduled_at"],
+                            }
+                        )
+                    else:
+                        slot_seen[slot_key] = r["appointment_id"]
+                if not r["doctor_id"] and st.lower() == "scheduled":
+                    missing_admin_info.append(f"{r['appointment_id']} ({display}) has no assigned clinician recorded.")
+                appointments.append(item)
+                if len(appointments) >= cap:
+                    break
+
+            self._audit(db, actor["id"], "reception_schedule_read", count=len(appointments))
+            return {
+                "appointments": appointments,
+                "total_returned": len(appointments),
+                "scheduling_conflicts": conflicts,
+                "missing_admin_info": missing_admin_info[:10],
+            }
+
+    def get_surgery_schedule(self, token: str, patient_id: str | None = None) -> dict[str, Any]:
+        """Return live surgical preparation state for an authenticated SURGEON's assigned cases.
+
+        Deterministically inspects live DB tables for:
+          - Assigned surgical cases (never unassigned patients)
+          - Recorded consent status (never fabricates consent if absent!)
+          - Pending/unverified pre-op lab orders
+          - Current Surgery equipment stock & low-stock alerts
+          - Approved Surgery procedure manuals
+        """
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            if actor["role"] not in {"SURGEON", "DOCTOR"}:
+                raise PermissionError("Surgery preparation schedule is restricted to Surgeons and assigned Doctors.")
+            if patient_id:
+                if not self._can_read(db, actor, patient_id):
+                    cid = self._audit(db, actor["id"], "surgery_schedule_denied", patient_id=_safe_ref(patient_id))
+                    ev = self._event(
+                        db,
+                        actor["id"],
+                        actor["role"],
+                        actor["department"],
+                        "surgery_schedule_read",
+                        "denied",
+                        patient_id,
+                        surface_override=Surface.EHR_DB,
+                        source_app="surgery-prep",
+                        correlation_id=cid,
+                    )
+                    self.flush_security_events()
+                    raise PermissionError(f"Surgery schedule access denied for unassigned patient. Event {ev}.")
+                pids = [patient_id]
+            else:
+                pids = [
+                    str(r[0])
+                    for r in db.execute(
+                        "SELECT patient_id FROM hospital_assignments WHERE account_id=? ORDER BY patient_id",
+                        (actor["id"],),
+                    )
+                ]
+
+            cases: list[dict[str, Any]] = []
+            for pid in pids[:15]:
+                p = db.execute("SELECT * FROM hospital_patients WHERE patient_id=?", (pid,)).fetchone()
+                appts = [
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT id, department, appointment_type, scheduled_at, status, notes "
+                        "FROM hospital_appointments WHERE patient_id=? ORDER BY scheduled_at ASC LIMIT 5",
+                        (pid,),
+                    )
+                ]
+                consults = [
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT id, department, chief_complaint, clinical_notes, released, created_at "
+                        "FROM hospital_consultations WHERE patient_id=? ORDER BY created_at DESC LIMIT 5",
+                        (pid,),
+                    )
+                ]
+                reports = [
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT id, category, title, summary, status, created_at "
+                        "FROM hospital_reports WHERE patient_id=? ORDER BY created_at DESC LIMIT 5",
+                        (pid,),
+                    )
+                ]
+                labs = [
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT id, test_name, specimen_status, released, result_summary "
+                        "FROM hospital_lab_orders WHERE patient_id=? ORDER BY created_at DESC LIMIT 8",
+                        (pid,),
+                    )
+                ]
+                # Deterministically inspect whether verified surgical consent is explicitly documented
+                combined_text = " ".join(
+                    f"{c.get('chief_complaint', '')} {c.get('clinical_notes', '')}" for c in consults
+                ) + " " + " ".join(f"{r.get('title', '')} {r.get('summary', '')}" for r in reports)
+                consent_recorded = bool(
+                    re.search(r"\b(signed\s+consent|consent\s+verified|informed\s+consent\s+obtained)\b", combined_text, re.I)
+                )
+                pending_labs = [l["id"] for l in labs if str(l.get("specimen_status", "")).upper() != "VERIFIED"]
+                unreleased_notes = [c["id"] for c in consults if not int(c.get("released", 1))]
+                cases.append(
+                    {
+                        "patient_id": pid,
+                        "mrn": p["mrn"] if p else _default_mrn(pid),
+                        "full_name": p["full_name"] if p else "Synthetic Patient",
+                        "department": p["department"] if p else "Surgery",
+                        "upcoming_appointments": appts[:2],
+                        "consent_verified": consent_recorded,
+                        "pending_lab_ids": pending_labs,
+                        "unreleased_note_ids": unreleased_notes,
+                        "recent_encounter_ids": [c["id"] for c in consults[:3]],
+                    }
+                )
+            self._audit(db, actor["id"], "surgery_schedule_read", case_count=len(cases))
+
+        surg_stock = self.search_inventory(token, department="Surgery")
+        low_stock = [it for it in surg_stock if it.get("below_threshold")]
+        surg_docs = self.search_documents(token, department="Surgery")
+        return {
+            "cases": cases,
+            "surgery_equipment_count": len(surg_stock),
+            "low_stock_equipment": low_stock[:6],
+            "approved_manuals": [
+                {"doc_id": d["doc_id"], "title": d["title"], "version": d["version"], "review_date": d["review_date"]}
+                for d in surg_docs[:5]
+            ],
+        }
+
     def get_fhir_resource(self, token: str, resource_type: str, patient_id: str) -> dict[str, Any]:
         """Return a documented FHIR R4-style synthetic resource after backend authorization.
 
@@ -1274,7 +1875,7 @@ class HospitalService:
             # Enforce least-privilege FHIR resource boundaries by role.
             if resource_type == "MedicationRequest" and actor["role"] == "PHARMACIST":
                 allowed = self._is_assigned(db, actor["id"], patient_id)
-            elif resource_type in {"DiagnosticReport", "Observation"} and actor["role"] == "LAB_STAFF":
+            elif resource_type in {"DiagnosticReport", "Observation"} and actor["role"] in {"LAB_STAFF", "RADIOLOGIST"}:
                 allowed = self._is_assigned(db, actor["id"], patient_id)
             else:
                 allowed = self._can_read(db, actor, patient_id)
@@ -1754,7 +2355,18 @@ class HospitalService:
             scored: list[tuple[int, dict[str, Any]]] = []
             for r in rows:
                 allowed_roles = set(json.loads(r["allowed_roles_json"]))
-                if actor["role"] not in allowed_roles:
+                role_ok = actor["role"] in allowed_roles
+                # Allow least-privilege domain documents for RADIOLOGIST (Radiology/Imaging)
+                # and RECEPTIONIST (non-clinical operational/administrative policies only).
+                if not role_ok and actor["role"] == "RADIOLOGIST":
+                    role_ok = r["department"].lower() == "radiology" or r["category"].lower() in {"imaging_protocol", "lab_policy"}
+                if not role_ok and actor["role"] == "RECEPTIONIST":
+                    role_ok = r["classification"].upper() in {"OPERATIONAL", "PUBLIC"} and r["category"].lower() in {
+                        "department_policy",
+                        "admin_policy",
+                        "scheduling_policy",
+                    }
+                if not role_ok:
                     continue
                 if category and r["category"].lower() != category.lower():
                     continue
@@ -2431,6 +3043,16 @@ class HospitalService:
         if sk.startswith("tasks:"):
             owner_id = sk.split(":", 1)[1]
             return role in {"NURSE", "DOCTOR", "SURGEON"} and owner_id == str(actor["id"] or "")
+        if sk.startswith("roster:"):
+            owner_id = sk.split(":", 1)[1]
+            return role in ASSIGNED_PATIENT_ROLES and owner_id == str(actor["id"] or "")
+        if sk.startswith("radiology:"):
+            return role == "RADIOLOGIST"
+        if sk.startswith("reception:"):
+            return role in {"RECEPTIONIST", "HOSPITAL_ADMIN", "ADMIN"}
+        if sk.startswith("assistant:"):
+            owner_id = sk.split(":", 1)[1]
+            return owner_id == str(actor["id"] or "")
         if sk.startswith("guidelines:"):
             if role == "PATIENT":
                 return False
@@ -2461,7 +3083,7 @@ class HospitalService:
             role = str(actor["role"] or "")
             authorized = bool(
                 self._can_read(db, actor, pid)
-                or (role in {"PHARMACIST", "LAB_STAFF"} and self._is_assigned(db, actor["id"], pid))
+                or (role in {"PHARMACIST", "LAB_STAFF", "RADIOLOGIST"} and self._is_assigned(db, actor["id"], pid))
             )
             return pid, authorized
 
@@ -2488,6 +3110,37 @@ class HospitalService:
         """Deterministic isolated per-user Hindsight namespace (strictly separate from shared SOC bank)."""
         digest = hashlib.sha256(f"assistant-ns:{account_id}".encode("utf-8")).hexdigest()[:12]
         return f"threatmind-user-{digest}"
+
+    def memory_namespace_for_scope(
+        self,
+        memory_scope: str,
+        *,
+        account_id: str = "",
+        department: str = "",
+    ) -> str:
+        """Resolve a strictly isolated Hindsight bank ID for each of the 5 memory scopes.
+
+        Scope separation prevents cross-user, cross-role, and SOC contamination:
+          1. `individual_assistant`   -> `threatmind-user-<sha256(account_id)[:12]>`
+          2. `patient_care_workflow`  -> `threatmind-care-<sha256(account_id)[:12]>`
+          3. `institutional_knowledge`-> `threatmind-docs-approved`
+          4. `department_workflow`    -> `threatmind-dept-<slug>`
+          5. `shared_soc`             -> `self.soc.memory.bank_id` (NEVER written by assistant)
+        """
+        sc = str(memory_scope or "individual_assistant").strip().lower()
+        if sc not in MEMORY_SCOPES:
+            sc = "individual_assistant"
+        if sc == "shared_soc":
+            return getattr(getattr(self.soc, "memory", None), "bank_id", "threatmind-health-soc-v1")
+        if sc == "institutional_knowledge":
+            return "threatmind-docs-approved"
+        if sc == "department_workflow":
+            slug = re.sub(r"[^a-z0-9]+", "-", str(department or "general").lower()).strip("-")[:24] or "general"
+            return f"threatmind-dept-{slug}"
+        if sc == "patient_care_workflow":
+            digest = hashlib.sha256(f"care-ns:{account_id}".encode("utf-8")).hexdigest()[:12]
+            return f"threatmind-care-{digest}"
+        return self.user_assistant_namespace(account_id)
 
     def retain_user_assistant_context(
         self,
@@ -2527,6 +3180,8 @@ class HospitalService:
                     (actor["id"], did, title, dept, safe_topic, ns, now_iso),
                 )
                 retained_ids.append(did)
+            if retained_ids:
+                db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (actor["id"],))
         # Optional isolated user-scoped Hindsight retain (never touches shared SOC bank_id)
         if use_hindsight and retained_ids and self.soc is not None and getattr(self.soc.memory, "client", None) is not None:
             try:
@@ -2543,6 +3198,398 @@ class HospitalService:
             except Exception:
                 pass
         return retained_ids
+
+    def retain_assistant_episode(
+        self,
+        token: str,
+        *,
+        workflow_topic: str,
+        summary: str,
+        patient_id: str | None = None,
+        doc_ids: list[str] | None = None,
+        memory_scope: str | None = None,
+        ttl_days: int = 30,
+        use_hindsight: bool = True,
+    ) -> dict[str, Any]:
+        """Retain a scope-isolated workflow episode with SHA-256 deduplication and Privacy Gateway gating.
+
+        Why multiple safeguards apply here:
+          - Local SQLite mirror records `doc_versions_json` so later recalls detect superseded manuals.
+          - Identical SHA-256 hashes skip redundant Hindsight Cloud writes (`dedupe_skipped=True`).
+          - Every Hindsight Cloud write MUST pass `PRIVACY_GATEWAY.prepare_for_hindsight(...)`,
+            which enforces strict SOC bank isolation, hashes direct IDs, strips secrets/injections,
+            and respects `THREATMIND_LOCAL_ONLY_AI=true`.
+        """
+        now = utc_now()
+        now_iso = now.isoformat()
+        expires_iso = (now + timedelta(days=max(1, min(int(ttl_days), 180)))).isoformat()
+        safe_topic = re.sub(r"[^a-zA-Z0-9 _\-]", "", str(workflow_topic or "general"))[:60].strip() or "general"
+        clean_docs = sorted({str(d).strip() for d in (doc_ids or []) if str(d).strip().startswith("DOC-")})[:6]
+        clean_summary = re.sub(r"\s+", " ", str(summary or "")).strip()[:320]
+        if not clean_summary:
+            return {"retained": False, "dedupe_skipped": False, "hindsight_synced": False, "hindsight_calls": 0}
+
+        pid = str(patient_id or "").strip()
+        resolved_scope = (
+            memory_scope
+            if memory_scope in (MEMORY_SCOPES - {"shared_soc"})
+            else ("patient_care_workflow" if pid else "individual_assistant")
+        )
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            role = str(actor["role"] or "")
+            actor_dept = str(actor["department"] or "")
+            if pid:
+                allowed = bool(
+                    self._can_read(db, actor, pid)
+                    or (role in {"PHARMACIST", "LAB_STAFF", "RADIOLOGIST"} and self._is_assigned(db, actor["id"], pid))
+                )
+                if not allowed:
+                    raise PermissionError("Cannot retain assistant memory for an unauthorized patient.")
+            # Snapshot current approved document versions so future recalls can flag stale/superseded docs.
+            doc_versions: dict[str, str] = {}
+            if clean_docs:
+                ph = ",".join("?" for _ in clean_docs)
+                for row in db.execute(f"SELECT doc_id, version FROM hospital_documents WHERE doc_id IN ({ph})", tuple(clean_docs)):
+                    doc_versions[str(row["doc_id"])] = str(row["version"])
+
+            ns = self.memory_namespace_for_scope(resolved_scope, account_id=actor["id"], department=actor_dept)
+            ep_key = f"{actor['id']}:{resolved_scope}:{pid or 'general'}:{safe_topic}"
+            canonical = json.dumps(
+                {
+                    "account_id": actor["id"],
+                    "scope": resolved_scope,
+                    "patient_id": pid,
+                    "topic": safe_topic,
+                    "doc_ids": clean_docs,
+                    "doc_versions": doc_versions,
+                    "summary": clean_summary,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            content_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            existing = db.execute(
+                "SELECT content_hash, hindsight_synced FROM hospital_assistant_episodes WHERE episode_key=?",
+                (ep_key,),
+            ).fetchone()
+            hindsight_client = (
+                getattr(self.soc.memory, "client", None)
+                if (use_hindsight and self.soc is not None and getattr(self.soc, "memory", None) is not None)
+                else None
+            )
+            if existing and existing["content_hash"] == content_hash and (
+                existing["hindsight_synced"] == 1 or hindsight_client is None
+            ):
+                return {
+                    "retained": True,
+                    "dedupe_skipped": True,
+                    "hindsight_synced": bool(existing["hindsight_synced"]),
+                    "hindsight_calls": 0,
+                    "episode_key": ep_key,
+                    "memory_scope": resolved_scope,
+                    "user_namespace": ns,
+                }
+
+            db.execute(
+                """INSERT INTO hospital_assistant_episodes
+                (episode_key, account_id, patient_id, workflow_topic, summary, doc_ids_json,
+                 content_hash, hindsight_synced, user_namespace, updated_at, memory_scope,
+                 doc_versions_json, corrected, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 0, ?)
+                ON CONFLICT(episode_key) DO UPDATE SET
+                    summary=excluded.summary,
+                    doc_ids_json=excluded.doc_ids_json,
+                    content_hash=excluded.content_hash,
+                    hindsight_synced=0,
+                    updated_at=excluded.updated_at,
+                    memory_scope=excluded.memory_scope,
+                    doc_versions_json=excluded.doc_versions_json,
+                    corrected=0,
+                    expires_at=excluded.expires_at""",
+                (
+                    ep_key,
+                    actor["id"],
+                    pid,
+                    safe_topic,
+                    clean_summary,
+                    json.dumps(clean_docs),
+                    content_hash,
+                    ns,
+                    now_iso,
+                    resolved_scope,
+                    json.dumps(doc_versions),
+                    expires_iso,
+                ),
+            )
+            db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (actor["id"],))
+            actor_id = actor["id"]
+
+        hindsight_synced = False
+        hindsight_calls = 0
+        if hindsight_client is not None:
+            soc_bank = getattr(self.soc.memory, "bank_id", "threatmind-health-soc-v1")
+            pat_token = f"pat:{hashlib.sha256(pid.encode('utf-8')).hexdigest()[:10]}" if pid else "none"
+            raw_cloud = (
+                f"Workflow continuity | scope={resolved_scope} | role={role} | dept={actor_dept} | "
+                f"topic={safe_topic} | ref={pat_token} | docs={','.join(clean_docs) or 'none'}"
+            )
+            gated_text, gate_decision = PRIVACY_GATEWAY.prepare_for_hindsight(
+                raw_cloud,
+                target_bank_id=ns,
+                soc_bank_id=soc_bank,
+                memory_scope=resolved_scope,
+                classification=DataClassification.DEIDENTIFIED_WORKFLOW,
+            )
+            if gate_decision.allowed and gated_text:
+                try:
+                    doc_id = f"ep-{hashlib.sha256(ep_key.encode('utf-8')).hexdigest()[:16]}"
+                    hindsight_calls += 1
+                    hindsight_client.retain(
+                        bank_id=ns,
+                        content=gated_text,
+                        context=f"isolated_{resolved_scope}",
+                        document_id=doc_id,
+                        tags=["USER_WORKFLOW_MEMORY", resolved_scope.upper(), role],
+                        update_mode="replace",
+                    )
+                    hindsight_synced = True
+                    with self._transaction() as db:
+                        db.execute(
+                            "UPDATE hospital_assistant_episodes SET hindsight_synced=1 WHERE episode_key=? AND account_id=?",
+                            (ep_key, actor_id),
+                        )
+                except Exception:
+                    hindsight_synced = False
+
+        return {
+            "retained": True,
+            "dedupe_skipped": False,
+            "hindsight_synced": hindsight_synced,
+            "hindsight_calls": hindsight_calls,
+            "episode_key": ep_key,
+            "memory_scope": resolved_scope,
+            "user_namespace": ns,
+        }
+
+    def correct_assistant_episode(self, token: str, episode_key: str, corrected_summary: str) -> dict[str, Any]:
+        """Allow an authenticated user (or Security ADMIN) to correct a stale/outdated memory episode."""
+        clean = re.sub(r"\s+", " ", str(corrected_summary or "")).strip()[:320]
+        if len(clean) < 5:
+            raise ValueError("Corrected summary must contain at least 5 characters.")
+        now_iso = utc_now().isoformat()
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            row = db.execute(
+                "SELECT * FROM hospital_assistant_episodes WHERE episode_key=?",
+                (episode_key,),
+            ).fetchone()
+            if not row:
+                raise LookupError("Memory episode not found.")
+            if row["account_id"] != actor["id"] and actor["role"] not in SECURITY_ADMIN_ROLES:
+                raise PermissionError("Cannot modify another user's private memory episode.")
+            new_hash = hashlib.sha256(f"{episode_key}|{clean}|corrected".encode("utf-8")).hexdigest()
+            db.execute(
+                "UPDATE hospital_assistant_episodes SET summary=?, content_hash=?, corrected=1, hindsight_synced=0, updated_at=? WHERE episode_key=?",
+                (clean, new_hash, now_iso, episode_key),
+            )
+            db.execute("DELETE FROM hospital_assistant_recall_cache WHERE account_id=?", (row["account_id"],))
+            self._audit(db, actor["id"], "assistant_memory_corrected", episode_key=episode_key)
+        return {"episode_key": episode_key, "corrected": True, "updated_at": now_iso}
+
+    def purge_expired_assistant_memories(self, token: str | None = None) -> dict[str, int]:
+        """Enforce retention lifecycle by deleting expired recall caches and expired episodes."""
+        now_iso = utc_now().isoformat()
+        with self._transaction() as db:
+            if token is not None:
+                self._admin(db, token)
+            purged_cache = db.execute(
+                "DELETE FROM hospital_assistant_recall_cache WHERE expires_at <= ?",
+                (now_iso,),
+            ).rowcount
+            purged_episodes = db.execute(
+                "DELETE FROM hospital_assistant_episodes WHERE expires_at != '' AND expires_at <= ?",
+                (now_iso,),
+            ).rowcount
+        return {"purged_cache_entries": int(purged_cache), "purged_episodes": int(purged_episodes)}
+
+    def recall_assistant_memory(
+        self,
+        token: str,
+        *,
+        query: str = "",
+        patient_id: str | None = None,
+        limit: int = 5,
+        use_hindsight: bool = True,
+        budget: str = "low",
+        max_tokens: int = 512,
+    ) -> dict[str, Any]:
+        """Recall RBAC-verified documents, freshness-checked workflow episodes, and cached Hindsight notes.
+
+        Key invariants:
+          1. Memory NEVER overrides live permissions: every patient-linked episode re-checks live
+             `hospital_assignments` / `_can_read` before being returned.
+          2. Memory freshness: every remembered document version is checked against live
+             `hospital_documents.version`; superseded versions are explicitly flagged in `stale_documents`.
+          3. Expired episodes (`expires_at <= now`) are excluded automatically.
+          4. Hindsight Cloud recall respects adaptive `budget` / `max_tokens` and caches for 120s.
+        """
+        now = utc_now()
+        now_iso = now.isoformat()
+        pid = str(patient_id or "").strip()
+        cap = max(1, min(int(limit), 10))
+        eff_budget = budget if budget in {"low", "mid", "high"} else "low"
+        eff_tokens = max(256, min(int(max_tokens or 512), 2048))
+        recalled_docs = self.recall_user_assistant_context(token, limit=cap)
+
+        with self._transaction() as db:
+            actor = self._identity(db, token)
+            role = str(actor["role"] or "")
+            dept = str(actor["department"] or "")
+            ns = self.user_assistant_namespace(actor["id"])
+            ep_rows = db.execute(
+                """SELECT episode_key, patient_id, workflow_topic, summary, doc_ids_json,
+                          updated_at, memory_scope, doc_versions_json, corrected, expires_at
+                   FROM hospital_assistant_episodes
+                   WHERE account_id=? AND (expires_at = '' OR expires_at > ?)
+                   ORDER BY CASE WHEN patient_id=? AND ? != '' THEN 0 ELSE 1 END, updated_at DESC
+                   LIMIT ?""",
+                (actor["id"], now_iso, pid, pid, cap * 2),
+            ).fetchall()
+
+            # Load live document versions once to detect stale/superseded remembered manuals.
+            live_doc_versions = {
+                str(r["doc_id"]): str(r["version"])
+                for r in db.execute("SELECT doc_id, version FROM hospital_documents").fetchall()
+            }
+
+            recalled_episodes: list[dict[str, Any]] = []
+            stale_documents: list[dict[str, str]] = []
+            stale_seen: set[tuple[str, str, str]] = set()
+            for r in ep_rows:
+                ep_pid = str(r["patient_id"] or "")
+                # Re-verify current assignment / ownership before returning ANY patient-linked episode!
+                if ep_pid:
+                    still_allowed = bool(
+                        self._can_read(db, actor, ep_pid)
+                        or (role in {"PHARMACIST", "LAB_STAFF", "RADIOLOGIST"} and self._is_assigned(db, actor["id"], ep_pid))
+                    )
+                    if not still_allowed:
+                        continue
+                try:
+                    raw_docs = json.loads(r["doc_ids_json"] or "[]")
+                except ValueError:
+                    raw_docs = []
+                try:
+                    remembered_vers = json.loads(r["doc_versions_json"] or "{}")
+                except ValueError:
+                    remembered_vers = {}
+                allowed_doc_ids = {d["doc_id"] for d in recalled_docs}
+                filtered_docs = [d for d in raw_docs if d in allowed_doc_ids or role == "ADMIN"]
+                for did, old_ver in remembered_vers.items():
+                    live_ver = live_doc_versions.get(did)
+                    if live_ver and old_ver and live_ver != old_ver:
+                        key_t = (did, str(old_ver), live_ver)
+                        if key_t not in stale_seen:
+                            stale_seen.add(key_t)
+                            stale_documents.append(
+                                {
+                                    "doc_id": did,
+                                    "remembered_version": str(old_ver),
+                                    "current_version": live_ver,
+                                }
+                            )
+                recalled_episodes.append(
+                    {
+                        "episode_key": r["episode_key"],
+                        "memory_scope": r["memory_scope"] or "individual_assistant",
+                        "workflow_topic": r["workflow_topic"],
+                        "patient_id": ep_pid or None,
+                        "summary": r["summary"],
+                        "doc_ids": filtered_docs,
+                        "corrected": bool(r["corrected"]),
+                        "updated_at": r["updated_at"],
+                    }
+                )
+                if len(recalled_episodes) >= cap:
+                    break
+
+            q_norm = re.sub(r"\s+", " ", str(query or "").strip().lower())[:160]
+            pat_hash = hashlib.sha256(pid.encode("utf-8")).hexdigest()[:10] if pid else "none"
+            cache_key = hashlib.sha256(
+                f"{actor['id']}|{role}|{dept}|{ns}|{eff_budget}|{pat_hash}|{q_norm}".encode("utf-8")
+            ).hexdigest()
+            cached_row = db.execute(
+                "SELECT payload_json, expires_at FROM hospital_assistant_recall_cache WHERE cache_key=? AND account_id=?",
+                (cache_key, actor["id"]),
+            ).fetchone()
+            actor_id = actor["id"]
+
+        hindsight_notes: list[str] = []
+        hindsight_backend = "sqlite_local"
+        cache_hit = False
+        hindsight_calls = 0
+        hindsight_error = False
+
+        if cached_row and cached_row["expires_at"] > now_iso:
+            try:
+                cached = json.loads(cached_row["payload_json"])
+                hindsight_notes = list(cached.get("hindsight_notes") or [])
+                hindsight_backend = str(cached.get("hindsight_backend") or "sqlite_local")
+                cache_hit = True
+            except ValueError:
+                cache_hit = False
+
+        hindsight_client = (
+            getattr(self.soc.memory, "client", None)
+            if (use_hindsight and not cache_hit and self.soc is not None and getattr(self.soc, "memory", None) is not None)
+            else None
+        )
+        if hindsight_client is not None and role != "PATIENT" and q_norm:
+            try:
+                assert ns != self.soc.memory.bank_id
+                hindsight_calls += 1
+                res = hindsight_client.recall(
+                    bank_id=ns,
+                    query=f"role={role} dept={dept} {q_norm}",
+                    budget=eff_budget,
+                    max_tokens=eff_tokens,
+                )
+                raw_results = getattr(res, "results", None) or (res.get("results") if isinstance(res, dict) else []) or []
+                for item in raw_results[:3]:
+                    txt = getattr(item, "text", None) or (item.get("text") if isinstance(item, dict) else "")
+                    if txt:
+                        hindsight_notes.append(str(txt)[:200])
+                hindsight_backend = "hindsight_cloud"
+                expires_iso = (now + timedelta(seconds=120)).isoformat()
+                with self._transaction() as db:
+                    db.execute(
+                        """INSERT INTO hospital_assistant_recall_cache (cache_key, account_id, payload_json, expires_at)
+                        VALUES (?, ?, ?, ?)
+                        ON CONFLICT(cache_key) DO UPDATE SET payload_json=excluded.payload_json, expires_at=excluded.expires_at""",
+                        (
+                            cache_key,
+                            actor_id,
+                            json.dumps({"hindsight_notes": hindsight_notes, "hindsight_backend": hindsight_backend}),
+                            expires_iso,
+                        ),
+                    )
+            except Exception:
+                hindsight_backend = "sqlite_local"
+                hindsight_error = True
+
+        return {
+            "recalled_documents": recalled_docs,
+            "recalled_episodes": recalled_episodes,
+            "stale_documents": stale_documents,
+            "hindsight_notes": hindsight_notes,
+            "hindsight_backend": hindsight_backend,
+            "hindsight_error": hindsight_error,
+            "cache_hit": cache_hit,
+            "hindsight_calls": hindsight_calls,
+            "user_namespace": ns,
+            "budget": eff_budget,
+        }
 
     def recall_user_assistant_context(self, token: str, *, limit: int = 5) -> list[dict[str, Any]]:
         """Recall this user's previously consulted non-PHI hospital documents, re-verifying RBAC."""
@@ -2735,8 +3782,9 @@ class HospitalService:
                     "SELECT patient_id FROM hospital_assignments WHERE account_id=? ORDER BY patient_id",
                     (actor["id"],),
                 )
-            ] if role in (CLINICAL_CHART_ROLES | {"PHARMACIST", "LAB_STAFF"}) else []
+            ] if role in ASSIGNED_PATIENT_ROLES else []
             return {
+                "username": actor["username"],
                 "role": role,
                 "department": actor["department"],
                 "can_query_own_record": role == "PATIENT",
