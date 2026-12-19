@@ -191,7 +191,7 @@ export function HospitalPortalPage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border border-[#FCEE0A]/20 bg-[#0D0E17] p-6 space-y-4">
+      <div className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#0D0E17] p-6 space-y-4">
         <h2 className="text-lg font-bold text-[#F5F7FA]">Hospital Platform & Chatbot Login</h2>
         <p className="text-xs text-[#94A3B8]">
           Seeded accounts: <code>patient.demo</code>, <code>patient.other</code>, <code>doctor.demo</code>,{' '}
@@ -253,7 +253,7 @@ export function HospitalPortalPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FCEE0A]/20 bg-[#0D0E17] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0D0E17] p-4">
         <div className="text-xs space-y-1">
           <div className="text-sm font-bold text-[#F5F7FA]">
             {user.username} <span className="ml-2 rounded bg-[#FCEE0A]/20 px-2 py-0.5 text-[#FCEE0A]">{user.role}</span>
@@ -369,7 +369,7 @@ export function HospitalPortalPage() {
                 {item.res.sources?.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {item.res.sources.map((s, i) => (
-                      <span key={i} className="rounded border border-[#FCEE0A]/30 px-2 py-0.5 text-[11px]">
+                      <span key={i} className="rounded border border-white/10 px-2 py-0.5 text-[11px]">
                         {s.type}: {s.id} ({s.title})
                       </span>
                     ))}
@@ -397,7 +397,7 @@ export function HospitalPortalPage() {
             >
               {FHIR_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <button onClick={loadFhir} className="rounded-lg border border-[#FCEE0A]/40 px-3 py-1.5 text-[#FCEE0A]">
+            <button onClick={loadFhir} className="rounded-lg border border-white/10 px-3 py-1.5 text-[#FCEE0A]">
               Fetch FHIR Resource
             </button>
           </div>

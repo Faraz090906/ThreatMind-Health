@@ -98,7 +98,7 @@ export function TimelinePage({
           <select
             value={chainFilter}
             onChange={(e) => setChainFilter(e.target.value)}
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+            className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
           >
             <option value="CURATED">Curated Scenarios</option>
             <option value="ALL">All Alerts (500)</option>
@@ -112,7 +112,7 @@ export function TimelinePage({
           <select
             value={surfaceFilter}
             onChange={(e) => setSurfaceFilter(e.target.value)}
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+            className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
           >
             <option value="ALL">All Surfaces</option>
             <option value="CHATBOT_AI">CHATBOT_AI</option>
@@ -124,7 +124,7 @@ export function TimelinePage({
           <select
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value)}
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+            className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
           >
             <option value="ALL">All Severities</option>
             <option value="CRITICAL">CRITICAL</option>
@@ -138,21 +138,21 @@ export function TimelinePage({
             value={accountFilter}
             onChange={(e) => setAccountFilter(e.target.value)}
             placeholder="Filter account..."
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+            className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
           />
 
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+            className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
           />
 
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+            className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
           />
         </div>
       </GlassCard>
@@ -187,8 +187,8 @@ export function TimelinePage({
                       onClick={() => setActiveId(a.alert_id)}
                       className={`relative z-10 flex w-44 shrink-0 flex-col items-start rounded-2xl border p-3 text-left transition-all ${
                         isSelected
-                          ? 'border-[#FCEE0A] bg-[#1E1C07] shadow-[0_0_24px_-8px_rgba(183,255,53,0.55)]'
-                          : 'border-[#FCEE0A]/15 bg-[#07070B]/90 hover:border-[#FCEE0A]/45'
+                          ? 'border-white/15 bg-[#1E1C07] shadow-[0_0_24px_-8px_rgba(183,255,53,0.55)]'
+                          : 'border-white/10 bg-[#07070B]/90 hover:border-white/10'
                       }`}
                     >
                       <div className="flex w-full items-center justify-between">
@@ -207,7 +207,7 @@ export function TimelinePage({
             </div>
 
             {activeAlert && (
-              <div className="mt-4 rounded-2xl border border-[#FCEE0A]/25 bg-[#07070B]/85 p-5">
+              <div className="mt-4 rounded-2xl border border-white/10 bg-[#07070B]/85 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="text-base font-bold text-[#FCEE0A]">{activeAlert.alert_id}</span>

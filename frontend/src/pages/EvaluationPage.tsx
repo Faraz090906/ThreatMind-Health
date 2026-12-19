@@ -121,7 +121,7 @@ export function EvaluationPage() {
             <select
               value={selectedIdx}
               onChange={(e) => setSelectedIdx(Number(e.target.value))}
-              className="rounded-xl border border-[#FCEE0A]/20 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#F5F7FA]"
             >
               {history.map((run, idx) => {
                 const liveTag = run.live_requested && run.groq_configured ? 'LIVE' : 'OFFLINE';
@@ -139,14 +139,14 @@ export function EvaluationPage() {
           <select
             value={sampleLimit}
             onChange={(e) => setSampleLimit(Number(e.target.value))}
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#F5F7FA]"
+            className="rounded-xl border border-white/10 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#F5F7FA]"
           >
             <option value={8}>8 alerts</option>
             <option value={16}>16 alerts</option>
             <option value={24}>24 alerts</option>
           </select>
 
-          <label className="flex items-center gap-2 rounded-xl border border-[#FCEE0A]/20 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#00F0FF]">
+          <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0D0E17] px-3.5 py-2 text-xs text-[#00F0FF]">
             <input
               type="checkbox"
               checked={useLive}
@@ -179,7 +179,7 @@ export function EvaluationPage() {
             <span
               className={`rounded-full border px-3 py-0.5 text-[11px] font-bold ${
                 isLiveRun
-                  ? 'border-[#FCEE0A]/40 bg-[#1E1C07] text-[#FCEE0A]'
+                  ? 'border-white/10 bg-[#1E1C07] text-[#FCEE0A]'
                   : 'border-[#FF8A3D]/40 bg-[#FF8A3D]/10 text-[#FFA35C]'
               }`}
             >
@@ -285,7 +285,7 @@ export function EvaluationPage() {
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#FCEE0A]/15 text-[11px] uppercase text-[#94A3B8]">
+                    <tr className="border-b border-white/10 text-[11px] uppercase text-[#94A3B8]">
                       <th className="py-2 pr-3">Mode</th>
                       <th className="py-2 px-3">Sample</th>
                       <th className="py-2 px-3">Stateless Recall</th>
@@ -294,7 +294,7 @@ export function EvaluationPage() {
                       <th className="py-2 pl-3">MCS</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#FCEE0A]/8">
+                  <tbody className="divide-y divide-white/8">
                     {history.map((run, idx) => {
                       const st = (run.stateless as Record<string, unknown>) || {};
                       const hs = (run.hindsight as Record<string, unknown>) || {};
@@ -341,7 +341,7 @@ export function EvaluationPage() {
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#FCEE0A]/15 text-[11px] uppercase text-[#94A3B8]">
+                    <tr className="border-b border-white/10 text-[11px] uppercase text-[#94A3B8]">
                       <th className="py-2.5 pr-3">Alert ID</th>
                       <th className="py-2.5 px-3">Surface</th>
                       <th className="py-2.5 px-3">Expected</th>
@@ -350,7 +350,7 @@ export function EvaluationPage() {
                       <th className="py-2.5 pl-3">Recalled Seeds</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#FCEE0A]/8">
+                  <tbody className="divide-y divide-white/8">
                     {cases.map((c) => (
                       <tr key={String(c.alert_id)}>
                         <td className="py-3 pr-3 font-bold text-[#FCEE0A]">{String(c.alert_id)}</td>

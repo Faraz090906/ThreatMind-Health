@@ -228,7 +228,7 @@ function ForensicsEnvironment({
         isHindsight ? 'ring-1 ring-[#FCEE0A]/30' : 'border-[#94A3B8]/20'
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#FCEE0A]/12 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <SectionLabel className={isHindsight ? 'text-[#FCEE0A]' : ''}>{title}</SectionLabel>
           <div className="mt-1 text-xs text-[#94A3B8]">{subtitle}</div>
@@ -258,7 +258,7 @@ function ForensicsEnvironment({
       </div>
 
       {report.mode === 'HINDSIGHT' && report.what_memory_changed && (
-        <div className="rounded-2xl border border-[#FCEE0A]/30 bg-[#1E1C07]/80 p-4">
+        <div className="rounded-2xl border border-white/10 bg-[#1E1C07]/80 p-4">
           <SectionLabel className="text-[#FCEE0A]">Memory Lift & Context Shift</SectionLabel>
           <p className="mt-1.5 text-xs leading-relaxed text-[#00F0FF]">{report.what_memory_changed}</p>
         </div>
@@ -293,7 +293,7 @@ function ForensicsEnvironment({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {report.hipaa_tags.length ? (
               report.hipaa_tags.map((t) => (
-                <span key={t} className="rounded-lg border border-[#FCEE0A]/20 bg-[#07070B] px-2.5 py-0.5 text-[11px] text-[#00F0FF]">
+                <span key={t} className="rounded-lg border border-white/10 bg-[#07070B] px-2.5 py-0.5 text-[11px] text-[#00F0FF]">
                   {t}
                 </span>
               ))
@@ -307,7 +307,7 @@ function ForensicsEnvironment({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {report.mitre_tags.length ? (
               report.mitre_tags.map((t) => (
-                <span key={t} className="rounded-lg border border-[#FCEE0A]/25 bg-[#1E1C07] px-2.5 py-0.5 text-[11px] text-[#FCEE0A]">
+                <span key={t} className="rounded-lg border border-white/10 bg-[#1E1C07] px-2.5 py-0.5 text-[11px] text-[#FCEE0A]">
                   {t}
                 </span>
               ))
@@ -376,6 +376,8 @@ export function InvestigationPage({
   const [recallBudget, setRecallBudget] = useState<'low' | 'mid' | 'high'>('high');
   const [eventIdQuery, setEventIdQuery] = useState('');
   const [railFilter, setRailFilter] = useState<'ALL' | 'HOSP' | 'DENIED' | 'PENDING'>('ALL');
+  const [showMemories, setShowMemories] = useState(false);
+  const [showDiffs, setShowDiffs] = useState(false);
 
   const [showTester, setShowTester] = useState(false);
   const [testSurface, setTestSurface] = useState<Surface>('CHATBOT_AI');
@@ -390,6 +392,8 @@ export function InvestigationPage({
   const loadAlertInvestigation = async (id: string) => {
     if (!id) return;
     setLoading(true);
+    setShowMemories(false);
+    setShowDiffs(false);
     setError(null);
     setVerdictBanner(null);
     try {
@@ -547,7 +551,7 @@ export function InvestigationPage({
               onChange={(e) => setEventIdQuery(e.target.value)}
               placeholder="Enter Security Event ID (e.g. HOSP-...)"
               aria-label="Enter Security Event ID"
-              className="w-60 rounded-xl border border-[#FCEE0A]/30 bg-[#0D0E17] px-3 py-2 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-[#FCEE0A] focus:outline-none"
+              className="w-60 rounded-xl border border-white/10 bg-[#0D0E17] px-3 py-2 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-white/15 focus:outline-none"
             />
             <button
               type="submit"
@@ -558,24 +562,10 @@ export function InvestigationPage({
           </form>
 
           <select
-            value={selectedAlertId}
-            onChange={(e) => onSelectAlert(e.target.value)}
-            className="max-w-xs rounded-xl border border-[#FCEE0A]/20 bg-[#0D0E17] px-3.5 py-2 text-xs font-medium text-[#F5F7FA]"
-          >
-            {[...alerts]
-              .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
-              .map((a) => (
-                <option key={a.alert_id} value={a.alert_id}>
-                  {a.alert_id} · {a.surface} · {a.account}
-                </option>
-              ))}
-          </select>
-
-          <select
             value={recallBudget}
             onChange={(e) => setRecallBudget(e.target.value as 'low' | 'mid' | 'high')}
             aria-label="Recall budget"
-            className="rounded-xl border border-[#FCEE0A]/20 bg-[#0D0E17] px-3 py-2 text-xs font-medium text-[#00F0FF]"
+            className="rounded-xl border border-white/10 bg-[#0D0E17] px-3 py-2 text-xs font-medium text-[#00F0FF]"
           >
             <option value="low">Budget: Low (700)</option>
             <option value="mid">Budget: Mid (1,800)</option>
@@ -627,7 +617,7 @@ export function InvestigationPage({
 
       {error && <ErrorBanner message={error} onRetry={() => loadAlertInvestigation(selectedAlertId)} />}
       {verdictBanner && (
-        <div className="rounded-2xl border border-[#FCEE0A]/35 bg-[#1E1C07] p-4 text-xs font-semibold text-[#FCEE0A] flex items-center gap-2.5">
+        <div className="rounded-2xl border border-white/10 bg-[#1E1C07] p-4 text-xs font-semibold text-[#FCEE0A] flex items-center gap-2.5">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{verdictBanner}</span>
         </div>
@@ -648,7 +638,7 @@ export function InvestigationPage({
             <select
               value={testSurface}
               onChange={(e) => setTestSurface(e.target.value as Surface)}
-              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="CHATBOT_AI">CHATBOT_AI</option>
               <option value="EHR_DB">EHR_DB</option>
@@ -660,32 +650,32 @@ export function InvestigationPage({
               value={testAccount}
               onChange={(e) => setTestAccount(e.target.value)}
               placeholder="Account (e.g. nurse.temp04)"
-              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               value={testApp}
               onChange={(e) => setTestApp(e.target.value)}
               placeholder="Application (e.g. SymptomAssist-Pro)"
-              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               value={testDomain}
               onChange={(e) => setTestDomain(e.target.value)}
               placeholder="External Domain (optional)"
-              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               value={testPhi}
               onChange={(e) => setTestPhi(e.target.value)}
               placeholder="PHI Types (comma separated)"
-              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <input
               type="number"
               value={testCount}
               onChange={(e) => setTestCount(e.target.value)}
               placeholder="Query count"
-              className="rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <textarea
               required
@@ -693,7 +683,7 @@ export function InvestigationPage({
               value={testDesc}
               onChange={(e) => setTestDesc(e.target.value)}
               placeholder="Describe the synthetic security event..."
-              className="sm:col-span-3 rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="sm:col-span-3 rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             />
             <div className="sm:col-span-3 flex justify-end">
               <button type="submit" disabled={submittingTest} className="lime-cta rounded-xl px-4 py-2 text-xs">
@@ -747,7 +737,7 @@ export function InvestigationPage({
                       onClick={() => onSelectAlert(item.alert_id)}
                       className={`w-full text-left py-3 px-2.5 transition border-l-2 ${
                         active
-                          ? 'border-[#FCEE0A] bg-[#FCEE0A]/[0.08]'
+                          ? 'border-white/15 bg-[#FCEE0A]/[0.08]'
                           : 'border-transparent hover:border-[#00F0FF]/50 hover:bg-[#00F0FF]/[0.04]'
                       }`}
                     >
@@ -777,8 +767,10 @@ export function InvestigationPage({
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
             <GlassCard elevated className="p-6 xl:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl font-extrabold tracking-tight text-[#FCEE0A]">{alert.alert_id}</span>
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <span className="font-mono text-lg font-extrabold tracking-tight text-[#FCEE0A] break-all">
+                    {alert.alert_id}
+                  </span>
                   <SurfaceBadge surface={alert.surface} />
                   <StatusPill status={data?.status || alert.status} />
                 </div>
@@ -900,6 +892,19 @@ export function InvestigationPage({
             </div>
           )}
 
+          {!data?.investigated ? (
+            <div className="forest-panel px-6 py-8 text-center">
+              <SectionLabel className="text-[#00F0FF]">Ready to Investigate</SectionLabel>
+              <p className="mt-2 text-sm text-[#F5F7FA]">
+                Click <strong>Run Dual Investigation</strong> above to compare <strong>Stateless</strong> vs.{' '}
+                <strong>Hindsight-Assisted</strong> analysis for this alert.
+              </p>
+              <p className="mt-1 text-xs text-[#94A3B8]">
+                Historical memory connections and behavioural deviations will appear cleanly once the run finishes.
+              </p>
+            </div>
+          ) : (
+            <>
           {/* Dual Investigation Environments */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ForensicsEnvironment
@@ -916,80 +921,115 @@ export function InvestigationPage({
             />
           </div>
 
-          {/* Memory Connections & Behavioural Differences */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-            <GlassCard className="p-6 xl:col-span-5">
-              <div className="flex items-center justify-between">
-                <SectionLabel>Historical Memory Connections</SectionLabel>
-                <span className="text-xs font-semibold text-[#FCEE0A]">
-                  {data?.recalled_memories?.length ?? 0} retrieved
-                </span>
-              </div>
-              {data?.recalled_memories && data.recalled_memories.length > 0 ? (
-                <div className="mt-4 space-y-3">
-                  {data.recalled_memories.map((mem) => (
-                    <div key={mem.memory_id} className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/75 p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#FCEE0A]">{mem.incident_id}</span>
-                        <div className="flex items-center gap-2">
-                          {mem.analyst_verdict && (
-                            <span className="rounded-md bg-[#1E1C07] px-2 py-0.5 text-[10px] font-semibold text-[#00F0FF]">
-                              {mem.analyst_verdict}
-                            </span>
-                          )}
-                          {typeof mem.relevance_score === 'number' && (
-                            <span className="text-[11px] text-[#94A3B8]">{mem.relevance_score.toFixed(2)}</span>
-                          )}
-                        </div>
-                      </div>
-                      <p className="mt-1.5 text-xs text-[#94A3B8] line-clamp-3">{mem.summary}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-4 text-xs text-[#94A3B8]">No historical memories retrieved for this alert.</p>
-              )}
-            </GlassCard>
-
-            <GlassCard className="p-6 xl:col-span-7">
-              <SectionLabel>Behavioural Differences</SectionLabel>
-              <div className="mt-4 overflow-x-auto">
-                {data?.workflow_comparisons &&
-                data.workflow_comparisons.some((wc) => wc.deviations && wc.deviations.length > 0) ? (
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#FCEE0A]/15 text-[11px] uppercase text-[#94A3B8]">
-                        <th className="py-2 pr-3">Attribute</th>
-                        <th className="py-2 px-3">Previous</th>
-                        <th className="py-2 px-3">Current</th>
-                        <th className="py-2 px-3">Deviation</th>
-                        <th className="py-2 pl-3">Evidence</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#FCEE0A]/8">
-                      {data.workflow_comparisons.flatMap((wc) =>
-                        (wc.deviations || []).map((dev, idx) => (
-                          <tr key={`${wc.incident_id}-${idx}`}>
-                            <td className="py-3 pr-3 font-semibold text-[#F5F7FA]">{dev.attribute}</td>
-                            <td className="py-3 px-3 text-[#94A3B8]">{dev.baseline}</td>
-                            <td className="py-3 px-3 font-semibold text-[#FCEE0A]">{dev.current}</td>
-                            <td className="py-3 px-3">
-                              <RiskBadge level={dev.severity} />
-                            </td>
-                            <td className="py-3 pl-3 text-[#94A3B8]">
-                              [{wc.incident_id}] {dev.reason}
-                            </td>
-                          </tr>
-                        )),
-                      )}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p className="text-xs text-[#94A3B8]">No behavioural deviations observed against recalled baselines.</p>
-                )}
-              </div>
-            </GlassCard>
+          {/* Progressive-disclosure toggles for Memory & Behavioural Details */}
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowMemories((v) => !v)}
+              className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                showMemories
+                  ? 'bg-[#FCEE0A] text-[#07070B]'
+                  : 'lime-ghost-btn'
+              }`}
+            >
+              {showMemories ? '▾' : '▸'} Historical Memory Connections ({data?.recalled_memories?.length ?? 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDiffs((v) => !v)}
+              className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                showDiffs
+                  ? 'bg-[#00F0FF] text-[#07070B]'
+                  : 'lime-ghost-btn'
+              }`}
+            >
+              {showDiffs ? '▾' : '▸'} Behavioural Differences (
+              {(data?.workflow_comparisons || []).reduce((acc, wc) => acc + (wc.deviations?.length || 0), 0)})
+            </button>
           </div>
+
+          {/* Expandable Memory Connections & Behavioural Differences */}
+          {(showMemories || showDiffs) && (
+            <div className={`grid grid-cols-1 gap-6 ${showMemories && showDiffs ? 'xl:grid-cols-12' : ''}`}>
+              {showMemories && (
+                <GlassCard className={`p-6 ${showDiffs ? 'xl:col-span-5' : ''}`}>
+                  <div className="flex items-center justify-between">
+                    <SectionLabel>Historical Memory Connections</SectionLabel>
+                    <span className="text-xs font-semibold text-[#FCEE0A]">
+                      {data?.recalled_memories?.length ?? 0} retrieved
+                    </span>
+                  </div>
+                  {data?.recalled_memories && data.recalled_memories.length > 0 ? (
+                    <div className="mt-4 space-y-3">
+                      {data.recalled_memories.map((mem) => (
+                        <div key={mem.memory_id} className="border-l-2 border-white/10 bg-[#07070B]/60 p-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-bold text-[#FCEE0A]">{mem.incident_id}</span>
+                            <div className="flex items-center gap-2">
+                              {mem.analyst_verdict && (
+                                <span className="bg-[#1E1C07] px-2 py-0.5 text-[10px] font-semibold text-[#00F0FF]">
+                                  {mem.analyst_verdict}
+                                </span>
+                              )}
+                              {typeof mem.relevance_score === 'number' && (
+                                <span className="text-[11px] text-[#94A3B8]">{mem.relevance_score.toFixed(2)}</span>
+                              )}
+                            </div>
+                          </div>
+                          <p className="mt-1.5 text-xs text-[#94A3B8] line-clamp-3">{mem.summary}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-xs text-[#94A3B8]">No historical memories retrieved for this alert.</p>
+                  )}
+                </GlassCard>
+              )}
+
+              {showDiffs && (
+                <GlassCard className={`p-6 ${showMemories ? 'xl:col-span-7' : ''}`}>
+                  <SectionLabel>Behavioural Differences</SectionLabel>
+                  <div className="mt-4 overflow-x-auto">
+                    {data?.workflow_comparisons &&
+                    data.workflow_comparisons.some((wc) => wc.deviations && wc.deviations.length > 0) ? (
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[11px] uppercase text-[#94A3B8]">
+                            <th className="py-2 pr-3">Attribute</th>
+                            <th className="py-2 px-3">Previous</th>
+                            <th className="py-2 px-3">Current</th>
+                            <th className="py-2 px-3">Deviation</th>
+                            <th className="py-2 pl-3">Evidence</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/8">
+                          {data.workflow_comparisons.flatMap((wc) =>
+                            (wc.deviations || []).map((dev, idx) => (
+                              <tr key={`${wc.incident_id}-${idx}`}>
+                                <td className="py-3 pr-3 font-semibold text-[#F5F7FA]">{dev.attribute}</td>
+                                <td className="py-3 px-3 text-[#94A3B8]">{dev.baseline}</td>
+                                <td className="py-3 px-3 font-semibold text-[#FCEE0A]">{dev.current}</td>
+                                <td className="py-3 px-3">
+                                  <RiskBadge level={dev.severity} />
+                                </td>
+                                <td className="py-3 pl-3 text-[#94A3B8]">
+                                  [{wc.incident_id}] {dev.reason}
+                                </td>
+                              </tr>
+                            )),
+                          )}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <p className="text-xs text-[#94A3B8]">No behavioural deviations observed against recalled baselines.</p>
+                    )}
+                  </div>
+                </GlassCard>
+              )}
+            </div>
+          )}
+            </>
+          )}
 
           {/* Human Analyst Decision Interface */}
           <GlassCard elevated className="p-6">
@@ -1013,7 +1053,7 @@ export function InvestigationPage({
                 value={verdictNote}
                 onChange={(e) => setVerdictNote(e.target.value)}
                 placeholder="Document your forensic verification rationale..."
-                className="w-full rounded-xl border border-[#FCEE0A]/20 bg-[#07070B]/85 px-4 py-2.5 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-[#FCEE0A] focus:outline-none"
+                className="w-full rounded-xl border border-white/10 bg-[#07070B]/85 px-4 py-2.5 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-white/15 focus:outline-none"
               />
               <div className="flex flex-wrap items-center gap-3">
                 <button

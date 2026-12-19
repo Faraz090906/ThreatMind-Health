@@ -51,11 +51,11 @@ export function SettingsPage() {
               <SectionLabel>Advisory Governance & Engine</SectionLabel>
             </div>
             <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">Platform</span>
                 <span className="font-semibold text-[#F5F7FA]">{settings.app_name}</span>
               </div>
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">Advisory Boundary</span>
                 <span className="font-semibold text-[#FCEE0A]">Enforced (Human Review Required)</span>
               </div>
@@ -72,13 +72,13 @@ export function SettingsPage() {
               <SectionLabel>Groq LLM</SectionLabel>
             </div>
             <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">API Key Status</span>
                 <span className={settings.environment.groq_api_key_set ? 'font-semibold text-[#FCEE0A]' : 'text-[#FFA35C]'}>
                   {settings.environment.groq_api_key_set ? 'Configured (Hidden)' : 'Not Configured'}
                 </span>
               </div>
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">Primary Model</span>
                 <span className="font-medium text-[#F5F7FA]">{settings.environment.groq_model}</span>
               </div>
@@ -95,13 +95,13 @@ export function SettingsPage() {
               <SectionLabel>Hindsight Memory Bank</SectionLabel>
             </div>
             <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">Connection Mode</span>
                 <span className={settings.memory.live_hindsight ? 'font-semibold text-[#FCEE0A]' : 'text-[#00F0FF]'}>
                   {settings.memory.live_hindsight ? 'Hindsight Cloud' : 'SQLite Local Fallback'}
                 </span>
               </div>
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">Active Bank ID</span>
                 <span className="font-semibold text-[#FCEE0A]">{settings.memory.bank_id}</span>
               </div>
@@ -118,11 +118,11 @@ export function SettingsPage() {
               <SectionLabel>SQLite Persistence</SectionLabel>
             </div>
             <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">Database Path</span>
                 <span className="font-medium text-[#F5F7FA]">{settings.storage.db_path}</span>
               </div>
-              <div className="flex justify-between border-b border-[#FCEE0A]/10 py-2">
+              <div className="flex justify-between border-b border-white/10 py-2">
                 <span className="text-[#94A3B8]">Stored Alerts</span>
                 <span className="font-semibold text-[#F5F7FA]">{settings.storage.alert_count}</span>
               </div>

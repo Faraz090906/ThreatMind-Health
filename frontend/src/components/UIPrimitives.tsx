@@ -51,7 +51,7 @@ const RISK_STYLES: Record<RiskLevel, { bg: string; text: string; border: string 
   LOW: {
     bg: 'bg-[#FCEE0A]/12',
     text: 'text-[#FCEE0A]',
-    border: 'border-[#FCEE0A]/35',
+    border: 'border-white/10',
   },
 };
 
@@ -79,7 +79,7 @@ export function StatusPill({ status }: { status?: AlertStatus | string }) {
   const s = (status || 'PENDING').toUpperCase();
   if (s === 'RESOLVED') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-[#FCEE0A]/35 bg-[#1E1C07] px-2.5 py-0.5 text-[11px] font-semibold text-[#FCEE0A]">
+      <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[#1E1C07] px-2.5 py-0.5 text-[11px] font-semibold text-[#FCEE0A]">
         <CheckCircle2 className="h-3 w-3" />
         RESOLVED
       </span>
@@ -102,7 +102,7 @@ export function StatusPill({ status }: { status?: AlertStatus | string }) {
 
 export function SurfaceBadge({ surface }: { surface: Surface | string }) {
   return (
-    <span className="inline-flex items-center rounded-lg border border-[#FCEE0A]/22 bg-[#1E1C07]/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#00F0FF]">
+    <span className="inline-flex items-center rounded-lg border border-white/10 bg-[#1E1C07]/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#00F0FF]">
       {surface}
     </span>
   );
@@ -147,7 +147,7 @@ export function EmptyState({
 }) {
   return (
     <GlassCard className="flex flex-col items-center justify-center p-10 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#FCEE0A]/30 bg-[#1E1C07] text-[#FCEE0A]">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[#1E1C07] text-[#FCEE0A]">
         <ShieldAlert className="h-5 w-5" />
       </div>
       <h3 className="text-sm font-semibold text-[#F5F7FA]">{title}</h3>

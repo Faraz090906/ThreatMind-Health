@@ -321,7 +321,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
       {error && <ErrorBanner message={error} onRetry={loadAll} />}
 
       {/* Signature Interactive Memory Network + Floating Provenance */}
-      <div className="relative overflow-hidden rounded-[32px] border border-[#FCEE0A]/25 bg-[#07070B] p-5 sm:p-6">
+      <div className="relative overflow-hidden rounded-[32px] border border-white/10 bg-[#07070B] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <div className="flex items-center gap-2.5">
             <Network className="h-4 w-4 text-[#FCEE0A]" />
@@ -333,21 +333,21 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             <button
               onClick={() => cyRef.current?.zoom((cyRef.current.zoom() || 1) * 1.2)}
               aria-label="Zoom in"
-              className="rounded-lg border border-[#FCEE0A]/20 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-[#FCEE0A]"
+              className="rounded-lg border border-white/10 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-white/15"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => cyRef.current?.zoom((cyRef.current.zoom() || 1) * 0.85)}
               aria-label="Zoom out"
-              className="rounded-lg border border-[#FCEE0A]/20 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-[#FCEE0A]"
+              className="rounded-lg border border-white/10 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-white/15"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => cyRef.current?.fit(undefined, 28)}
               aria-label="Fit graph"
-              className="rounded-lg border border-[#FCEE0A]/20 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-[#FCEE0A]"
+              className="rounded-lg border border-white/10 bg-[#0D0E17] p-1.5 text-[#00F0FF] hover:border-white/15"
             >
               <Maximize2 className="h-3.5 w-3.5" />
             </button>
@@ -359,7 +359,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             {graph && graph.nodes.length > 0 ? (
               <div
                 ref={graphRef}
-                className="h-[440px] w-full rounded-2xl border border-[#FCEE0A]/15 bg-[#0D0E17]/80"
+                className="h-[440px] w-full rounded-2xl border border-white/10 bg-[#0D0E17]/80"
               />
             ) : (
               <EmptyState
@@ -369,19 +369,19 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             )}
           </div>
 
-          <div className="xl:col-span-4 rounded-2xl border border-[#FCEE0A]/20 bg-[#0D0E17]/90 p-5 flex flex-col">
+          <div className="xl:col-span-4 rounded-2xl border border-white/10 bg-[#0D0E17]/90 p-5 flex flex-col">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-[#FCEE0A]" />
               <SectionLabel>Entity Provenance Inspector</SectionLabel>
             </div>
             {selectedNode ? (
               <div className="mt-4 space-y-3 text-xs flex-1 overflow-hidden">
-                <div className="rounded-xl border border-[#FCEE0A]/35 bg-[#1E1C07] p-3">
+                <div className="rounded-xl border border-white/10 bg-[#1E1C07] p-3">
                   <div className="text-[10px] font-semibold uppercase text-[#FCEE0A]">{selectedNode.type}</div>
                   <div className="mt-0.5 font-bold text-[#F5F7FA]">{selectedNode.label}</div>
                 </div>
                 {provenance ? (
-                  <pre className="max-h-72 overflow-auto rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] p-3 text-[11px] text-[#94A3B8]">
+                  <pre className="max-h-72 overflow-auto rounded-xl border border-white/10 bg-[#07070B] p-3 text-[11px] text-[#94A3B8]">
                     {JSON.stringify(provenance, null, 2)}
                   </pre>
                 ) : (
@@ -401,13 +401,13 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
 
       {/* Unified RETAIN -> RECALL -> REFLECT Workflow */}
       <GlassCard elevated className="p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#FCEE0A]/15 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div>
             <SectionLabel className="text-[#FCEE0A]">Cognitive Memory Loop</SectionLabel>
             <div className="mt-1 text-base font-bold text-[#F5F7FA]">Retain → Recall → Reflect</div>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] p-1">
+          <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#07070B] p-1">
             {[
               { id: 'retain' as const, label: '1. Retain', icon: UploadCloud },
               { id: 'recall' as const, label: '2. Recall', icon: Search },
@@ -436,7 +436,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {status?.recent_records && status.recent_records.length > 0 ? (
                 status.recent_records.slice(0, 9).map((rec, i) => (
-                  <div key={`${rec.alert_id}-${i}`} className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/75 p-4 text-xs">
+                  <div key={`${rec.alert_id}-${i}`} className="rounded-2xl border border-white/10 bg-[#07070B]/75 p-4 text-xs">
                     <div className="flex items-center justify-between">
                       <button
                         onClick={() => onOpenAlert(rec.alert_id)}
@@ -465,7 +465,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
                   value={recallQuery}
                   onChange={(e) => setRecallQuery(e.target.value)}
                   placeholder="Query Hindsight memory (e.g. Oncology-Cohort-B, SymptomAssist-Pro, ER shift handover)..."
-                  className="flex-1 min-w-[240px] rounded-xl border border-[#FCEE0A]/20 bg-[#07070B] px-4 py-2.5 text-xs text-[#F5F7FA]"
+                  className="flex-1 min-w-[240px] rounded-xl border border-white/10 bg-[#07070B] px-4 py-2.5 text-xs text-[#F5F7FA]"
                 />
                 <button type="submit" disabled={recalling} className="lime-cta rounded-xl px-5 py-2.5 text-xs">
                   {recalling ? 'Recalling...' : 'Run Recall Query'}
@@ -477,7 +477,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {recallResults.length > 0 ? (
                   recallResults.map((m) => (
-                    <div key={m.memory_id} className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/75 p-4 text-xs">
+                    <div key={m.memory_id} className="rounded-2xl border border-white/10 bg-[#07070B]/75 p-4 text-xs">
                       <div className="flex items-center justify-between">
                         <button
                           onClick={() => onOpenAlert(m.incident_id)}
@@ -511,7 +511,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
                 <Brain className="h-3.5 w-3.5" />
                 {reflecting ? 'Synthesizing Patterns...' : 'Synthesize Hospital Patterns (Reflect)'}
               </button>
-              <div className="rounded-2xl border border-[#FCEE0A]/15 bg-[#07070B]/80 p-4 text-xs">
+              <div className="rounded-2xl border border-white/10 bg-[#07070B]/80 p-4 text-xs">
                 {reflectionData ? (
                   <div className="space-y-2">
                     <div className="text-[11px] font-semibold text-[#FCEE0A]">

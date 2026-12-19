@@ -116,19 +116,19 @@ function AnimatedShieldHero() {
       <motion.div
         animate={{ rotate: 360 }}
         transition={{ duration: 36, repeat: Infinity, ease: 'linear' }}
-        className="absolute h-56 w-56 rounded-full border border-dashed border-[#FCEE0A]/25"
+        className="absolute h-56 w-56 rounded-full border border-dashed border-white/10"
       />
       <motion.div
         animate={{ rotate: -360 }}
         transition={{ duration: 24, repeat: Infinity, ease: 'linear' }}
-        className="absolute h-40 w-40 rounded-full border border-[#FCEE0A]/30"
+        className="absolute h-40 w-40 rounded-full border border-white/10"
       />
 
       {/* Center Floating Shield */}
       <motion.div
         animate={{ y: [-6, 6, -6] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-        className="relative z-10 flex h-28 w-28 items-center justify-center rounded-3xl border border-[#FCEE0A]/50 bg-gradient-to-br from-[#1E1C07] to-[#07070B] shadow-[0_0_50px_-8px_rgba(183,255,53,0.45)]"
+        className="relative z-10 flex h-28 w-28 items-center justify-center rounded-3xl border border-white/10 bg-gradient-to-br from-[#1E1C07] to-[#07070B] shadow-[0_0_50px_-8px_rgba(183,255,53,0.45)]"
       >
         <ShieldCheck className="h-12 w-12 text-[#FCEE0A]" />
       </motion.div>
@@ -137,14 +137,14 @@ function AnimatedShieldHero() {
       <motion.div
         animate={{ y: [4, -4, 4] }}
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute left-3 top-6 rounded-xl border border-[#FCEE0A]/25 bg-[#0D0E17]/90 px-3 py-1.5 text-[11px] font-semibold text-[#00F0FF] backdrop-blur-md"
+        className="absolute left-3 top-6 rounded-xl border border-white/10 bg-[#0D0E17]/90 px-3 py-1.5 text-[11px] font-semibold text-[#00F0FF] backdrop-blur-md"
       >
         PHI Guard · Active
       </motion.div>
       <motion.div
         animate={{ y: [-4, 4, -4] }}
         transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute right-3 bottom-7 rounded-xl border border-[#FCEE0A]/25 bg-[#0D0E17]/90 px-3 py-1.5 text-[11px] font-semibold text-[#FCEE0A] backdrop-blur-md"
+        className="absolute right-3 bottom-7 rounded-xl border border-white/10 bg-[#0D0E17]/90 px-3 py-1.5 text-[11px] font-semibold text-[#FCEE0A] backdrop-blur-md"
       >
         Hindsight Memory · Linked
       </motion.div>
@@ -273,10 +273,10 @@ export function OverviewPage({
       {error && <ErrorBanner message={error} onRetry={onRefresh} />}
 
       {/* Cinematic Asymmetric Hero */}
-      <section className="relative overflow-hidden rounded-[32px] border border-[#FCEE0A]/20 bg-gradient-to-br from-[#1E1C07]/80 via-[#0D0E17] to-[#07070B] p-7 sm:p-10">
+      <section className="relative overflow-hidden rounded-[32px] border border-white/10 bg-gradient-to-br from-[#1E1C07]/80 via-[#0D0E17] to-[#07070B] p-7 sm:p-10">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#FCEE0A]/30 bg-[#1E1C07] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#FCEE0A]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#1E1C07] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#FCEE0A]">
               <span className="h-2 w-2 rounded-full bg-[#FCEE0A] animate-pulse" />
               Continuous Hospital Threat Monitoring
             </div>
@@ -323,7 +323,7 @@ export function OverviewPage({
         </div>
 
         {/* Floating Bottom Telemetry Strip */}
-        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-[#FCEE0A]/15 pt-6 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-white/10 pt-6 sm:grid-cols-3 lg:grid-cols-6">
           <div>
             <SectionLabel>Total Telemetry</SectionLabel>
             <div className="mt-1 text-2xl font-bold text-[#F5F7FA]">{summary?.counts.alerts ?? 0}</div>
@@ -468,8 +468,8 @@ export function OverviewPage({
                     }}
                     className={`rounded-2xl border p-4 text-left transition-all ${
                       active
-                        ? 'border-[#FCEE0A] bg-[#1E1C07] shadow-[0_0_24px_-8px_rgba(183,255,53,0.45)]'
-                        : 'border-[#FCEE0A]/15 bg-[#07070B]/65 hover:border-[#FCEE0A]/40'
+                        ? 'border-white/15 bg-[#1E1C07] shadow-[0_0_24px_-8px_rgba(183,255,53,0.45)]'
+                        : 'border-white/10 bg-[#07070B]/65 hover:border-white/10'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -542,7 +542,7 @@ export function OverviewPage({
                   setPage(1);
                 }}
                 placeholder="Filter ID, account, app..."
-                className="rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] pl-8 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-[#FCEE0A]/50 focus:outline-none"
+                className="rounded-xl border border-white/10 bg-[#07070B] pl-8 pr-3 py-2 text-xs text-[#F5F7FA] placeholder-[#94A3B8] focus:border-white/10 focus:outline-none"
               />
             </div>
 
@@ -552,7 +552,7 @@ export function OverviewPage({
                 setSurfaceFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="ALL">All Surfaces</option>
               <option value="CHATBOT_AI">CHATBOT_AI</option>
@@ -567,7 +567,7 @@ export function OverviewPage({
                 setSeverityFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="ALL">All Severities</option>
               <option value="CRITICAL">CRITICAL</option>
@@ -583,7 +583,7 @@ export function OverviewPage({
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
+              className="rounded-xl border border-white/10 bg-[#07070B] px-3 py-2 text-xs text-[#F5F7FA]"
             >
               <option value="ALL">All Statuses</option>
               <option value="PENDING">PENDING</option>
@@ -601,7 +601,7 @@ export function OverviewPage({
           <div className="mt-5 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#FCEE0A]/15 text-[11px] uppercase tracking-wider text-[#94A3B8]">
+                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-[#94A3B8]">
                   <th className="py-3 pr-3">
                     <button
                       onClick={() => {
@@ -643,7 +643,7 @@ export function OverviewPage({
                   <th className="py-3 pl-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#FCEE0A]/8">
+              <tbody className="divide-y divide-white/8">
                 {pagedAlerts.map((alert) => (
                   <motion.tr
                     key={alert.alert_id}
@@ -682,7 +682,7 @@ export function OverviewPage({
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-between border-t border-[#FCEE0A]/12 pt-4 text-xs text-[#94A3B8]">
+        <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-[#94A3B8]">
           <div>
             Page {currentPage} of {totalPages}
           </div>
@@ -690,14 +690,14 @@ export function OverviewPage({
             <button
               disabled={currentPage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] px-3 py-1.5 font-medium text-[#F5F7FA] disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#07070B] px-3 py-1.5 font-medium text-[#F5F7FA] disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Prev
             </button>
             <button
               disabled={currentPage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#FCEE0A]/15 bg-[#07070B] px-3 py-1.5 font-medium text-[#F5F7FA] disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#07070B] px-3 py-1.5 font-medium text-[#F5F7FA] disabled:opacity-40"
             >
               Next <ChevronRight className="h-3.5 w-3.5" />
             </button>

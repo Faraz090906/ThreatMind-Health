@@ -78,11 +78,11 @@ body {
 
 .forest-panel {
   position: relative;
-  background: linear-gradient(115deg, rgba(252, 238, 10, 0.075) 0%, rgba(0, 240, 255, 0.035) 38%, rgba(7, 7, 11, 0) 78%);
+  background: linear-gradient(115deg, rgba(0, 240, 255, 0.05) 0%, rgba(255, 255, 255, 0.025) 45%, rgba(7, 7, 11, 0) 80%);
   border: none;
-  border-left: 2px solid #FCEE0A;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 0;
-  box-shadow: -12px 0 36px -22px rgba(252, 238, 10, 0.55);
+  box-shadow: none;
 }
 
 .forest-panel::after {
@@ -92,7 +92,7 @@ body {
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(252, 238, 10, 0.45), rgba(0, 240, 255, 0.18) 45%, transparent);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(0, 240, 255, 0.08) 45%, transparent);
   pointer-events: none;
 }
 
