@@ -224,6 +224,7 @@ function setAuthedView(user) {
   $('#appView').classList.remove('hidden');
   $('#topTabs').classList.remove('hidden');
   $('#logoutBtn').classList.remove('hidden');
+  $('#quickSwitchRole')?.classList.remove('hidden');
   $('#userChip').classList.remove('hidden');
 
   $('#headerUserName').textContent = displayName;
@@ -275,6 +276,7 @@ function setLoggedOutView() {
   $('#appView').classList.add('hidden');
   $('#topTabs').classList.add('hidden');
   $('#logoutBtn').classList.add('hidden');
+  $('#quickSwitchRole')?.classList.add('hidden');
   $('#userChip').classList.add('hidden');
 }
 
@@ -815,6 +817,16 @@ $('#regForm').addEventListener('submit', async (e) => {
 $('#logoutBtn').addEventListener('click', async () => {
   try { await apiFetch('/api/hospital/auth/logout', { method: 'POST' }); } catch {}
   setLoggedOutView();
+});
+$('#quickSwitchRole')?.addEventListener('change', async (e) => {
+  const targetUser = e.target.value;
+  e.target.value = '';
+  if (!targetUser) return;
+  try { await apiFetch('/api/hospital/auth/logout', { method: 'POST' }); } catch {}
+  setLoggedOutView();
+  $('#modeLoginBtn').click();
+  $('#loginUser').value = targetUser;
+  $('#loginPass').focus();
 });
 
 $$('#topTabs .tab').forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));

@@ -92,6 +92,38 @@ export function TimelinePage({
         </p>
       </div>
 
+      {/* Horizontal Attack-Chain Ribbon */}
+      <div className="forest-panel px-5 py-4">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <SectionLabel className="text-[#00F0FF]">Attack-Chain Stage Ribbon</SectionLabel>
+          <span className="text-[11px] font-mono text-[#94A3B8]">Click any stage to filter</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {(['IAM', 'EHR_DB', 'CHATBOT_AI', 'OUTBOUND_API'] as const).map((stage, i) => {
+            const count = alerts.filter((a) => a.surface === stage).length;
+            const active = surfaceFilter === stage;
+            return (
+              <div key={stage} className="flex items-center gap-2 sm:gap-3 flex-1 min-w-[140px]">
+                <button
+                  type="button"
+                  onClick={() => setSurfaceFilter(active ? 'ALL' : stage)}
+                  className={`flex-1 text-left px-3.5 py-2.5 transition border-l-2 ${
+                    active
+                      ? 'bg-[#FCEE0A]/12 border-[#FCEE0A] text-[#FCEE0A]'
+                      : 'bg-[#07070B]/60 border-white/15 text-[#F5F7FA] hover:border-[#00F0FF]'
+                  }`}
+                >
+                  <div className="text-[10px] font-mono uppercase text-[#94A3B8]">Stage 0{i + 1}</div>
+                  <div className="text-xs font-bold tracking-wide">{stage}</div>
+                  <div className="text-[11px] font-mono text-[#00F0FF]">{count} events</div>
+                </button>
+                {i < 3 && <span className="hidden sm:inline text-[#00F0FF]/50 font-mono text-sm">→</span>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Filters */}
       <GlassCard className="p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">

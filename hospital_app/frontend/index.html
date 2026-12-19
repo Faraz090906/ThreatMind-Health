@@ -41,6 +41,18 @@
             <div class="user-role" id="headerUserRole">Role</div>
           </div>
         </div>
+        <select id="quickSwitchRole" class="inline-input hidden" aria-label="Switch demo role" style="font-size:12px;padding:6px 10px;border-radius:999px;">
+          <option value="">Switch Role...</option>
+          <option value="patient.demo">Patient</option>
+          <option value="doctor.demo">Doctor</option>
+          <option value="surgeon.demo">Surgeon</option>
+          <option value="nurse.demo">Nurse</option>
+          <option value="pharmacist.demo">Pharmacist</option>
+          <option value="lab.demo">Lab Staff</option>
+          <option value="inventory.demo">Inventory</option>
+          <option value="hospital.admin">Hospital Admin</option>
+          <option value="security.demo">Security Admin</option>
+        </select>
         <input id="avatarFileInput" type="file" accept="image/*" class="hidden" />
         <div id="tmStatus" class="status-pill offline">Monitor: Checking...</div>
         <a href="http://127.0.0.1:8000" target="_blank" rel="noopener" class="soc-link">ThreatMind SOC ↗</a>
@@ -393,6 +405,6 @@
     </aside>
   </div>
 
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>

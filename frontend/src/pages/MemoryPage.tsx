@@ -76,6 +76,7 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
   const lastGraphSigRef = useRef<string>('');
   const positionsRef = useRef<Record<string, { x: number; y: number }>>({});
   const viewportRef = useRef<{ zoom: number; pan: { x: number; y: number } } | null>(null);
+  const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL');
 
   const loadAll = async () => {
     setLoading(true);
@@ -328,6 +329,40 @@ export function MemoryPage({ onOpenAlert }: { onOpenAlert: (alertId: string) => 
             <SectionLabel className="text-[#00F0FF]">
               Entity & Incident Graph ({graph?.nodes.length ?? 0} nodes · {graph?.edges.length ?? 0} edges)
             </SectionLabel>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['ALL', 'incident', 'account', 'application', 'phi', 'external_domain'] as const).map((t) => {
+              const label =
+                t === 'ALL' ? 'All' : t === 'external_domain' ? 'Domains' : t === 'phi' ? 'PHI' : `${t[0].toUpperCase()}${t.slice(1)}s`;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    setNodeTypeFilter(t);
+                    const cy = cyRef.current;
+                    if (!cy) return;
+                    if (t === 'ALL') {
+                      cy.elements().style('opacity', 1);
+                      return;
+                    }
+                    const matches = cy.nodes().filter((n) => String(n.data('type') || '').toLowerCase().includes(t));
+                    const connectedEdges = matches.connectedEdges();
+                    cy.elements().style('opacity', 0.14);
+                    matches.style('opacity', 1);
+                    connectedEdges.style('opacity', 0.85);
+                    connectedEdges.connectedNodes().style('opacity', 0.85);
+                  }}
+                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
+                    nodeTypeFilter === t
+                      ? 'bg-[#FCEE0A] text-[#07070B]'
+                      : 'border-b border-white/15 text-[#94A3B8] hover:text-[#00F0FF]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
           <div className="flex items-center gap-1.5">
             <button
