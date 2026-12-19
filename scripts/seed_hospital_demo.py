@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 from getpass import getpass
 
-from backend.hospital_runtime import create_hospital_backend, seed_hospital_demo
+from hospital_app.backend.hospital_runtime import create_hospital_backend, seed_hospital_demo
 from backend.storage import DEFAULT_DB_PATH
 
 

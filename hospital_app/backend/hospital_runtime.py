@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_service import HospitalService
 from backend.schemas import utc_now
 from backend.service import ThreatMindService
 from backend.storage import DEFAULT_DB_PATH

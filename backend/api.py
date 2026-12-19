@@ -30,8 +30,8 @@ mimetypes.add_type("text/css", ".css")
 
 load_dotenv(override=True)
 
-from backend.hospital_chat import answer_hospital_question
-from backend.hospital_schemas import (
+from hospital_app.backend.hospital_chat import answer_hospital_question
+from hospital_app.backend.hospital_schemas import (
     AcknowledgeNotificationRequest,
     AssignPatientRequest,
     ConsultationRequest,
@@ -50,7 +50,7 @@ from backend.hospital_schemas import (
     SymptomSubmitRequest,
     UpdateStaffRoleRequest,
 )
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_service import HospitalService
 from backend.service import (
     AlertNotFoundError,
     InvalidAlertError,

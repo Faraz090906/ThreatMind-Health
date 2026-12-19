@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-CATALOG_PATH = Path(__file__).resolve().parent.parent / "data" / "hospital_catalog.json"
+CATALOG_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "hospital_catalog.json"
 
 ALL_STAFF_ROLES = [
     "DOCTOR", "SURGEON", "NURSE", "PHARMACIST", "LAB_STAFF",

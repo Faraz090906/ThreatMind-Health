@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.hospital_chat import answer_hospital_question
-from backend.hospital_runtime import seed_hospital_demo
-from backend.hospital_service import HospitalService
+from hospital_app.backend.hospital_chat import answer_hospital_question
+from hospital_app.backend.hospital_runtime import seed_hospital_demo
+from hospital_app.backend.hospital_service import HospitalService
 from backend.rules import run_deterministic_checks
 from backend.schemas import Alert, AnalystVerdict, Surface, VerdictType, utc_now
 from backend.service import ThreatMindService

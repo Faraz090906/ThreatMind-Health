@@ -24,7 +24,7 @@ import re
 import time
 from typing import Any
 
-from backend.hospital_service import (
+from hospital_app.backend.hospital_service import (
     ADMIN_OPS_ROLES,
     CLINICAL_CHART_ROLES,
     HospitalService,
